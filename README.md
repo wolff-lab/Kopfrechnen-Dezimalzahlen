@@ -1,12 +1,23 @@
-# NEXUS – Mission Unbekannt (Prototyp 0.1)
+# NEXUS – Mission Unbekannt
 
-Browserbasiertes Third-Person-Lernabenteuer mit Three.js (MIT, siehe vendor/THREE-LICENSE.txt). Keine Installation oder Server-Logik erforderlich. Via HTTP bereitstellen (z. B. GitHub Pages).
+[Expedition starten](https://wolff-lab.github.io/Kopfrechnen-Dezimalzahlen/) · [Früherer Prototyp](prototype.html)
 
-- Desktop: WASD/Pfeile, Kamera mit gedrückter Maus ziehen, E interagieren, Leertaste springen, Shift rennen.
-- Touch: virtueller Joystick, Wischen auf der 3D-Welt, Aktions- und Sprungbutton.
-- 3 richtige Aufgaben öffnen die Kapsel; je 3 weitere Aufgaben stellen ein Item her. Alle vier Rechenarten werden gemischt; adaptive Stufen separat pro Rechenart. Keine Zeitbegrenzung beim Rechnen.
-- Replikator frei nutzbar. Zugangsschlüssel, Jetpack, optional NOVA-Scanner. Forschungsstation untersuchen, über die Schlucht fliegen, Reaktorturm aktivieren.
-- Fortschritt wird lokal im Browser gespeichert. Keine personenbezogenen Daten werden an einen Server übermittelt.
-- Prototyp: bewusst stilisierte prozedurale 3D-Modelle, vereinfachte Flugsequenz und kompakte Welt. Weitere Gebiete, detaillierte Charaktermodelle, anspruchsvollere Challenges folgen später.
-- Hilfe (H/M oder ? / Minikarte): große Übersichtskarte mit aktuellem Standort, richtiger Jetpack-Start- und Rückflugplattform, kontextabhängigem nächsten Ziel und optionalem Richtungs-/Entfernungsanzeiger. Hilfe pausiert das Spiel, ohne den Fortschritt zu verändern.
-- NOVA begleitet die Figur von Beginn an, auch während der Rechenaufgaben. Anklicken/Antippen, NOVA-Button oder N (in der Welt) gibt Ermutigung und bei Bedarf einen Kartenhinweis. Die deutsche System-Sprachausgabe wird genutzt, sofern verfügbar und Ton aktiviert ist; Text bleibt immer sichtbar. Der optionale Scanner wird weiterhin durch drei Aufgaben freigeschaltet.
+Erkunde mit NOVA einen fremden Planeten. Entschlüssele die Forschungsstation, sichere den Kristall, überquere die Schlucht und erkunde die schwebenden Inseln. Überliste den Wächter und setze den Reaktorturm wieder in Gang. Mit drei Modulen kannst du die Samenbank im NEXUS-Kern retten.
+
+## Spielen
+
+- Mit WASD oder den Pfeiltasten laufen, mit gedrückter Maustaste die Kamera drehen. E für Aktionen, Leertaste zum Springen und Umschalt zum Rennen.
+- Auf dem Touchscreen mit dem Joystick laufen, über die Landschaft wischen und die Aktion antippen.
+- NOVA anklicken oder N drücken. Mit H, M, der Minikarte oder dem Hilfeknopf öffnest du die Übersicht. Der goldene Pfeil berücksichtigt Gebäude und zeigt dir auch den Weg zur richtigen Flugplattform.
+- Drei richtige Antworten öffnen die Kapsel. Weitere drei pro Gegenstand schalten die sechs Ausrüstungsstücke in frei wählbarer Reihenfolge frei. Beide Replikatoren bieten alle Gegenstände an.
+- Die vier Grundrechenarten wechseln in gemischten Vierergruppen. Pro Rechenart steigt das Niveau nach vier schnellen oder sechs fehlerfreien Lösungen in Folge. Wiederholte Schwierigkeiten senken das Niveau. Du hast unbegrenzt Zeit. Nach einem Fehler gibt es eine Hilfe und einen zweiten Versuch. Richtige Lösungen bleiben erhalten.
+- In der Flucht mit A/D, Links/Rechts oder den Bildschirmtasten die Spur wechseln. Der Schild fängt zwei Treffer ab. Du kannst direkt mit mehr Zeit starten oder die Flucht erneut versuchen.
+- Nach dem Abflug erscheint die Auswertung mit „Ende der Hauptmission“. Das Geheimversteck ist freiwillig.
+
+## Technik
+
+Statisches HTML, CSS und JavaScript mit Three.js (MIT, siehe [Lizenz](vendor/THREE-LICENSE.txt)). Bei fehlendem WebGL 2 gibt es einen vereinfachten Canvas-Modus. NOVAs Sprachausgabe hängt von den installierten Stimmen und den Browsereinstellungen ab. Der Ton lässt sich im Spiel umschalten.
+
+Rufname, Figur und Fortschritt werden im lokalen Browserspeicher unter nexus-expedition-1 abgelegt, getrennt vom Prototyp. Auf gemeinsam genutzten Geräten einen Fantasienamen wählen und pro Person eine neue Expedition starten. Beim Neustart wird nach Bestätigung der letzte Spielstand ersetzt.
+
+Zum lokalen Start im Projektordner `python3 -m http.server 8000` ausführen und localhost auf Port 8000 öffnen. Mit `node checks.mjs` (Node 22.12 oder neuer) lassen sich Aufgabengenerator, Anpassung und die Wegführung prüfen.
