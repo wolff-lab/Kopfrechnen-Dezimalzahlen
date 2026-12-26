@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.js';
 import {OPS,fmt,freshProfile,generate,updateProfile,abandon} from './math.js';
 import {SoftwareRenderer} from './software.js';
 const $=id=>document.getElementById(id), canvas=$('world'), scene=new T.Scene();
-let renderer;try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;}catch(e){renderer=new SoftwareRenderer(canvas);console.info('NEXUS: vereinfachter Grafikmodus aktiv');}
+let renderer;try{const gl=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;}catch(e){renderer=new SoftwareRenderer(canvas);console.info('NEXUS: vereinfachter Grafikmodus aktiv');}
 scene.background=new T.Color(0x7197a0);scene.fog=new T.FogExp2(0x73999e,.0085);
 const camera=new T.PerspectiveCamera(54,1,.1,420);scene.add(new T.HemisphereLight(0xc8f4ff,0x405447,2.0));const sun=new T.DirectionalLight(0xffddaa,3.1);sun.position.set(-45,65,-32);scene.add(sun);
 let seed=1123;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}const rr=(a,b)=>a+rand()*(b-a), clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
