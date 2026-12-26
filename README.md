@@ -8,3 +8,4 @@ Browserbasiertes Third-Person-Lernabenteuer mit Three.js (MIT, siehe vendor/THRE
 - Replikator frei nutzbar. Zugangsschlüssel, Jetpack, optional NOVA. Forschungsstation untersuchen, über die Schlucht fliegen, Reaktorturm aktivieren.
 - Fortschritt wird lokal im Browser gespeichert. Keine personenbezogenen Daten werden an einen Server übermittelt.
 - Prototyp: bewusst stilisierte prozedurale 3D-Modelle, vereinfachte Flugsequenz und kompakte Welt. Weitere Gebiete, detaillierte Charaktermodelle, anspruchsvollere Challenges folgen später.
+- Hilfe (H/M oder ? / Minikarte): große Übersichtskarte mit aktuellem Standort, richtiger Jetpack-Start- und Rückflugplattform, kontextabhängigem nächsten Ziel und optionalem Richtungs-/Entfernungsanzeiger. Hilfe pausiert das Spiel, ohne den Fortschritt zu verändern.
