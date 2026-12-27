@@ -64,3 +64,30 @@ details{margin:24px 0 18px}summary{cursor:pointer;color:#cbf5f4;font-size:.95rem
 #portrait{border-radius:8px}
 @media(pointer:coarse) and (max-width:650px){#inventory{bottom:9px}#interact{bottom:169px;max-width:85vw}}
 @media(max-height:500px) and (orientation:landscape){#interact{bottom:68px;padding:8px;font-size:.85rem}#inventory{max-width:54vw}.slot{min-width:0;width:8vw;font-size:.56rem;padding:3px}}
+
+/* Finale and NOVA's celebration */
+#flightHud{position:fixed;z-index:5;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(430px,94vw);padding:10px 18px 12px;border-radius:16px;background:linear-gradient(115deg,#051926fa,#0a2b3eed);border:1px solid #89f0f259;box-shadow:0 10px 30px #00101750;pointer-events:none}
+#countdown{display:flex;align-items:center;gap:14px;color:#8ef3ec}
+#seconds{font-variant-numeric:tabular-nums;font-weight:850;font-size:clamp(22px,4vw,29px);min-width:3.4em}
+.timeTrack{flex:1;background:#ffffff24;height:9px;overflow:hidden;border-radius:12px}
+#timeLeft{background:currentColor;height:100%;transform-origin:left center;border-radius:12px}
+#countdown.urgent{color:#ff9979}
+#race #raceText{position:static;transform:none;padding:0;display:block;text-align:center;background:none;font-size:clamp(13px,3vw,16px);font-weight:620;letter-spacing:.015em}
+#race button{bottom:max(28px,env(safe-area-inset-bottom))}
+#race #boost{left:50%;transform:translateX(-50%);background:#ffcf80;color:#142738;font-size:17px;width:132px;font-weight:800;border:1px solid #ffe6ad;border-radius:18px;box-shadow:0 5px 30px #f7c27455}
+#race #boost:disabled{background:#092532db;color:#dae4e9;border-color:#94b1c244;font-size:14px;box-shadow:none}
+#race #boost.firing{background:#76f6ea;color:#103244;font-size:18px;box-shadow:0 0 28px #78f5ef66}
+.launchTip,.chargeLine{background:#16414d94;border-radius:12px;padding:12px 14px;line-height:1.45;color:#d4eeee;font-size:.94rem;margin-bottom:12px}
+.launchTip b{color:#ffd68b}.chargeLine{border:1px solid #85c7da54;color:#a6f6ed}
+#recharge{border-color:#f8cc85;color:#ffdd9c;margin-bottom:0}
+.novaCheer{padding:10px 14px 10px 4px;display:flex;align-items:center;gap:8px;margin:12px 0 18px;background:radial-gradient(ellipse at 0% 50%,#195a6a,#0c2836 90%);border:1px solid #6fe4eb5c;border-radius:18px;color:#f5fbff;font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+.novaCheer svg{width:26%;min-width:78px;max-width:116px;overflow:visible;flex:none}
+.novaCheer b{display:block;color:#ffda8b;font-size:.72rem;letter-spacing:.18em;margin-bottom:3px}
+.cheerBot,.glints{transform-origin:62px 52px}
+.cheerBot{animation:hop .65s ease-in-out 3}
+.glints{animation:sparkle .67s ease-in-out 3}
+@keyframes hop{0%,100%{transform:translateY(1px)}24%{transform:translateY(-9px) rotate(-13deg)}50%{transform:translateY(-4px) rotate(5deg)}74%{transform:translateY(-8px) rotate(12deg)}}
+@keyframes sparkle{0%,100%{opacity:.75}45%{opacity:1;transform:scale(1.13) rotate(6deg)}70%{opacity:.3}}
+@media(max-width:395px){#race button{width:63px;height:58px}#race #boost{width:114px;padding:4px}#flightHud{padding:7px 12px}.novaCheer{font-size:.9rem}}
+@media(max-height:500px){#flightHud{top:5px;width:min(395px,88vw);padding:4px 12px}#seconds{font-size:19px}#race #raceText{font-size:13px}#race button{height:52px;bottom:12px}.novaCheer{margin:6px 0;padding:5px 8px;font-size:.85rem}.novaCheer svg{width:72px;min-width:64px}.launchTip,.chargeLine{font-size:.86rem;padding:7px 10px;margin-bottom:7px}}
+@media(prefers-reduced-motion:reduce){.cheerBot,.glints{animation:none}}

@@ -37,3 +37,28 @@ assert.equal(navigation(bonus,west).id,'launch');
 assert.equal(navigation(bonus,east).id,'secret');
 bonus.secret=true;
 assert.equal(navigation(bonus,east).id,'islands');
+
+import {retryTitle,chargeTitle,flightStatus,earnFlight,takeOff,ignite,flightStep} from './finale.js';
+for(const secret of [true,false]){
+ const f={secret};
+ const first=takeOff(f,false);
+ assert.equal(first.capacity,secret?3:2);
+ assert(flightStep(first,13)<91);
+ assert.equal(flightStep(first,1),0);
+ assert.equal(takeOff(JSON.parse(JSON.stringify(f)),true),null);
+ earnFlight(f,retryTitle);
+ const bare=takeOff(f,true);
+ assert.equal(bare.capacity,0);
+ assert(flightStep(bare,18)>=91);
+ earnFlight(f,retryTitle);
+ earnFlight(f,chargeTitle);
+ const charged=takeOff(f,false);
+ assert.equal(charged.capacity,secret?3:2);
+ const start=flightStep(charged,5);
+ assert(ignite(charged));
+ assert(!ignite(charged));
+ assert(start+flightStep(charged,8)>91);
+ assert.equal(takeOff(f,false),null);
+}
+assert(flightStatus({finished:true}).locked);
+assert.equal(flightStatus({finished:true,secret:true}).capacity,0);

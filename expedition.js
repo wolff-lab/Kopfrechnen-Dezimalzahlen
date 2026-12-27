@@ -1,8 +1,9 @@
+import {retryTitle,chargeTitle,flightStatus,earnFlight,takeOff,ignite,flightStep} from './finale.js?v=turbo1';
 import * as T from './vendor/three.module.js';
 import {OPS,fmt,freshProfile,generate,updateProfile,abandon} from './decimal.js';
 import {SoftwareRenderer} from './lite.js';
-import {gear,count,navigation,drawExpeditionMap,locations,blocked} from './atlas.js?v=studio1';
-import {expedition} from './story.js?v=studio1';
+import {gear,count,navigation,drawExpeditionMap,locations,blocked} from './atlas.js?v=turbo1';
+import {expedition} from './story.js?v=turbo1';
 import {novaAdvice} from './companion.js';
 const $=id=>document.getElementById(id), canvas=$('world'), scene=new T.Scene();
 let renderer;try{const gl=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;}catch(e){renderer=new SoftwareRenderer(canvas);console.info('NEXUS: vereinfachter Grafikmodus aktiv');}
@@ -213,17 +214,83 @@ const SAVE='nexus-expedition-1';let state,mode='menu',quiz=null,near=null,yaw=0,
 function fresh(){return {name:'Explorer',suit:'cyan',avatar:'a',profile:freshProfile(),owned:{},unlocked:false,lab:false,secret:false,finished:false,x:-25,z:24};}state=fresh();const stored=()=>{try{let s=JSON.parse(localStorage.getItem(SAVE));return s?.profile&&s?.owned?s:null;}catch{return null;}};function save(){try{if(!flight&&!trip&&mode!=='race'&&mode!=='cinema'){state.x=player.position.x;state.z=player.position.z;}localStorage.setItem(SAVE,JSON.stringify(state));}catch{}}if(stored())$('continueBtn').hidden=false;
 function applyState(){suitMat.color.set(suits[state.suit]||0x8dd1d3);body.scale.x=state.avatar==='a'?.91:1.07;pack.visible=!!state.owned.jet;nova.visible=true;novaRing.material=state.owned.nova?amber:cyan;door.position.y=state.unlocked?3:1.2;labDoor.position.y=state.lab?6:2;beam.visible=!!state.tower;
 colorSkin.color.set(state.skin||'#a06043');hairMat.color.set(state.hair||'#42231f');
-braid.visible=pony.visible=state.avatar==='a';$('inventory').innerHTML=Object.entries(items).map(([k,i])=>`<button type="button" data-gear="${k}" aria-label="${i.name} ${state.owned[k]?'einsetzen':'finden'}" class="slot ${state.owned[k]?'':'locked'}" title="${i.name}"><b>${i.icon}</b>${k==='key'?'Schlüssel':k==='nova'?'Scanner':k==='blade'?'Schwert':k==='shield'?'Schild':k==='cell'&&state.spent?'Verbaut':k==='cell'?'Zelle':i.name}</button>`).join('');for(const btn of $('inventory').children)btn.onclick=()=>tapItem(btn.dataset.gear);updateObjective();}
+braid.visible=pony.visible=state.avatar==='a';$('inventory').innerHTML=Object.entries(items).map(([k,i])=>`<button type="button" data-gear="${k}" aria-label="${i.name} ${state.owned[k]?'einsetzen':'finden'}" class="slot ${state.owned[k]?'':'locked'}" title="${i.name}"><b>${i.icon}</b>${k==='key'?'Schlüssel':k==='nova'?'Scanner':k==='blade'?'Schwert':k==='shield'?((state.flightUsed??state.finished)&&!state.shieldReady?'Leer':'Schild'):k==='cell'&&state.spent?'Verbaut':k==='cell'?'Zelle':i.name}</button>`).join('');for(const btn of $('inventory').children)btn.onclick=()=>tapItem(btn.dataset.gear);updateObjective();}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3500);}
 function panel(html,kind='dialog'){closeNova();$('toast').classList.remove('show');$('music').volume=kind==='quiz'?.09:.21;$('start').hidden=true;$('dialog').hidden=false;$('dialog').innerHTML=html;$('dialog').classList.toggle('map-panel',kind==='help');$('dialog').scrollTop=0;mode=kind;keys.clear();joy={x:0,y:0};$('stick').style.transform='';$('hud').hidden=true;$('controls').hidden=true;$('interact').hidden=true;$('guide').hidden=true;}
-function play(){if(state.secret)state.bonusRoute=false;if(state.owned[requested])requested=null;mode='play';$('music').volume=.27;$('dialog').hidden=true;$('start').hidden=true;$('hud').hidden=false;$('controls').hidden=false;applyState();save();updateGuide();}
-function toggleSound(){soundOn=!soundOn;$('sound').textContent=soundOn?'♫':'♩';$('sound').setAttribute('aria-pressed',String(soundOn));if(soundOn){$('music').volume=.30;$('music').play().catch(()=>toast('Musik konnte nicht geladen werden.'));}else{$('music').pause();stopNovaSpeech();}}
+function play(){if(!['play','reward','claim'].includes(mode))closeNova();if(state.secret)state.bonusRoute=false;if(state.owned[requested])requested=null;mode='play';$('music').volume=.27;$('dialog').hidden=true;$('start').hidden=true;$('hud').hidden=false;$('controls').hidden=false;applyState();save();updateGuide();}
+function toggleSound(){soundOn=!soundOn;state.muted=!soundOn;$('sound').textContent=soundOn?'♫':'♩';$('sound').setAttribute('aria-pressed',String(soundOn));if(soundOn){$('music').volume=.30;$('music').play().catch(()=>toast('Musik konnte nicht geladen werden.'));}else{$('music').pause();stopNovaSpeech();}}
 $('sound').onclick=toggleSound;let audioContext;function sfx(ok){if(!soundOn)return;try{audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();const o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.setValueAtTime(ok?420:190,audioContext.currentTime);o.frequency.exponentialRampToValueAtTime(ok?780:160,audioContext.currentTime+.19);g.gain.setValueAtTime(.035,audioContext.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.22);o.connect(g).connect(audioContext.destination);o.start();o.stop(audioContext.currentTime+.23);}catch{}}
+// A short rising spark and a soft burst of air, following the game's SFX switch.
+function successSound(){
+ if(!soundOn)return;
+ try{
+  const c=audioContext??=new (window.AudioContext||window.webkitAudioContext)();c.resume();
+  const t=c.currentTime,air=c.createBuffer(1,Math.floor(c.sampleRate*.54),c.sampleRate),samples=air.getChannelData(0);
+  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+  const src=c.createBufferSource(),bp=c.createBiquadFilter(),env=c.createGain();
+  src.buffer=air;bp.type='bandpass';bp.frequency.setValueAtTime(720,t);bp.frequency.exponentialRampToValueAtTime(5500,t+.43);
+  env.gain.setValueAtTime(.001,t);env.gain.linearRampToValueAtTime(.11,t+.12);env.gain.exponentialRampToValueAtTime(.001,t+.53);
+  src.connect(bp).connect(env).connect(c.destination);src.start(t);
+  for(const [offset,from,to,volume] of [[0,360,1220,.065],[.155,680,1680,.053],[.28,1400,2650,.021]]){
+   const o=c.createOscillator(),gain=c.createGain(),a=t+offset;
+   o.frequency.setValueAtTime(from,a);o.frequency.exponentialRampToValueAtTime(to,a+.12);
+   gain.gain.setValueAtTime(.001,a);gain.gain.linearRampToValueAtTime(volume,a+.026);gain.gain.exponentialRampToValueAtTime(.0001,a+.43);
+   o.connect(gain).connect(c.destination);o.start(a);o.stop(a+.45)
+  }
+ }catch{}
+}
+const cheers={
+ lab:'Du hast den Code geknackt! Das Wissensmodul gehört uns!',
+ cave:'Was für ein Timing! Du hast den Kristall gesichert!',
+ tower:'Du hast den Strom zurückgebracht! Schau, der Turm leuchtet!',
+ bot:'Du hast den Wächter überlistet! Was für ein Team wir sind!',
+ islands:'Toll gesteuert! Du bist gegen den Wind bis zur letzten Insel geflogen!',
+ secret:'Ein Stern für mich! Danke, du hast unseren Schild verstärkt!',
+ core:'Alle drei Module sind drin! Du hast den Kern aktiviert!',
+ finish:'Du hast es geschafft! Die Samenbank ist gerettet. Ich bin so stolz auf dich!',
+ Landekapsel:'Drei richtige Lösungen! Mit dir gehe ich gern auf Entdeckungsreise!',
+ Schlüssel:'Du hast den Schlüssel freigeschaltet! Jetzt kommen wir in die Forschungsstation.',
+ Energieschwert:'Drei Treffer beim Rechnen! Mit dem Schwert schaffst du es durch das Gitter.',
+ Schutzschild:'Sehr gut gerechnet! Mit dem Schild bist du in der Höhle sicher.',
+ Jetpack:'Du hast dir das Jetpack verdient! Auf zur Schlucht!',
+ 'NOVA-Scanner':'Du hast meinen Scanner aktiviert! Jetzt kann ich geheime Signale aufspüren.',
+ Energiezelle:'Du hast die Zelle geladen! Jetzt haben wir Strom für den Turm.',
+ [retryTitle]:'Du bist drangeblieben! Wir können wieder starten!',
+ [chargeTitle]:'Super gerechnet! Dein Schild ist wieder voll!'
+};
+function celebrate(id){
+ const name=state.name||'Explorer',line=cheers[id]||'Klasse gerechnet! '+id+' ist bereit!';
+ const intro=({lab:'Genial',cave:'Bravo',tower:'Wahnsinn',bot:'Stark',islands:'Juhu',secret:'Wie cool',core:'Großartig',finish:'Hurra',Landekapsel:'Klasse',Schlüssel:'Gut gemacht',Jetpack:'Juhu','NOVA-Scanner':'Danke',Schutzschild:'Perfekt',[retryTitle]:'Weiter so',[chargeTitle]:'Volltreffer'})[id]||'Stark';
+ const text=intro+', '+name+'! '+line;
+ const badge=document.createElement('div');badge.className='novaCheer';badge.setAttribute('role','status');
+ badge.innerHTML=`<svg viewBox="0 0 124 102" aria-hidden="true">
+   <defs>
+   <radialGradient id="novaMetal" cx=".35" cy=".2" r=".8"><stop stop-color="#fff"/><stop offset=".46" stop-color="#ddecef"/><stop offset="1" stop-color="#7797ac"/></radialGradient>
+   <linearGradient id="novaGlass" x2="0" y2="1"><stop stop-color="#163752"/><stop offset="1" stop-color="#020e20"/></linearGradient>
+   </defs>
+   <ellipse cx="62" cy="93" rx="23" ry="3" fill="#77e9ed" opacity=".22"/>
+   <g class="cheerBot">
+    <g fill="#203849" stroke="#a2e8ef" stroke-width="2"><rect x="17" y="39" width="16" height="27" rx="8"/><rect x="91" y="39" width="16" height="27" rx="8"/></g>
+    <ellipse cx="62" cy="76" rx="18" ry="6" fill="none" stroke="#ffca70" stroke-width="4"/>
+    <rect x="24" y="21" width="76" height="58" rx="28" fill="url(#novaMetal)"/>
+    <rect x="29" y="33" width="66" height="38" rx="18" fill="url(#novaGlass)"/>
+    <path d="M41 51q6-12 12 0 M71 51q6-12 12 0 M54 57q8 11 16 0" fill="none" stroke="#7cfaff" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M36 56h9m34 0h9" stroke="#ff9b94" stroke-width="3" stroke-linecap="round"/>
+   </g>
+   <g class="glints" fill="#ffda83"><path d="M18 10l3 9 10 3-10 3-3 10-3-10-10-3 10-3zM100 4l3 10 10 3-10 3-3 9-3-9-9-3 9-3zM108 68l2 7 8 2-8 2-2 7-2-7-7-2 7-2z"/></g>
+  </svg><div><b>NOVA</b><div class="praise"></div></div>`;
+ badge.querySelector('.praise').textContent=text;
+ const dialog=$('dialog'),gem=dialog.querySelector('.gem');
+ if(gem)gem.remove();
+ const place=dialog.querySelector('h2');
+ place.after(badge);dialog.scrollTop=0;successSound();speakNova(text,true)
+}
+
 function nextOp(){if(!opOrder.length){opOrder=[...OPS];for(let i=3;i>0;i--){let j=Math.floor(Math.random()*(i+1));[opOrder[i],opOrder[j]]=[opOrder[j],opOrder[i]];}}return opOrder.pop();}
-function beginQuiz(title,desc,done){quiz={title,desc,done,count:state.partial?.[title]||0,tries:0};newQuestion();}
+function beginQuiz(title,desc,done,cancel=openRep){quiz={title,desc,done,cancel,count:state.partial?.[title]||0,tries:0};newQuestion();}
 function newQuestion(){const op=nextOp();quiz.q=generate(op,state.profile[op].level);quiz.tries=0;quiz.since=performance.now();quiz.message='';quiz.disabled=[];renderQuiz();}
-function renderQuiz(){const q=quiz.q;panel(`<div class="eyebrow">ENERGIE-AKTIVIERUNG</div><h2>${quiz.title}</h2><p>${quiz.desc}</p><div class="dots">${[1,2,3].map(n=>`<div class="dot ${n<=quiz.count?'done':''}">${n<=quiz.count?'✓':n}</div>`).join('')}</div><div class="question">${fmt(q.a)} ${q.op} ${fmt(q.b)} = ?</div><div class="choices">${q.opts.map((v,i)=>`<button data-index="${i}" ${quiz.disabled.includes(i)?'disabled class="wrong"':''}>${fmt(v)}</button>`).join('')}</div><div class="feedback" role="status">${quiz.message||'Wähle die richtige Lösung.'}</div><div class="nova-quiz"><button id="novaQuiz" aria-label="NOVA um Ermutigung bitten"><span class="nova-eye" aria-hidden="true"></span> NOVA fragen</button><span id="novaQuizText" aria-live="polite">${!state.unlocked?'Ich bin NOVA. Ich bin von Anfang an für dich da!':'Du hast Zeit. Ich bin an deiner Seite.'}</span></div>${state.unlocked?'<button class="close" id="cancelQuiz">Abbrechen</button>':''}`,'quiz');document.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>answer(Number(b.dataset.index)));$('novaQuiz').onclick=()=>talkNova(true);if($('cancelQuiz'))$('cancelQuiz').onclick=()=>{quiz=null;openRep();};}
-function answer(i){if(!quiz||mode!=='quiz'||quiz.disabled.includes(i))return;let q=quiz.q;let correct=q.opts[i]===q.c;sfx(correct);updateProfile(state.profile,q.op,correct,(performance.now()-quiz.since)/1000,quiz.tries>0);if(correct){quiz.count++;state.partial??={};state.partial[quiz.title]=quiz.count%3;if(quiz.count===3){let done=quiz.done,title=quiz.title;state.pending=title;save();quiz=null;panel(`<div class="eyebrow">ENERGIE VOLLSTÄNDIG</div><h2>${title} bereit!</h2><p>Drei Aufgaben richtig gelöst.</p><div class="dots"><div class="dot done">✓</div><div class="dot done">✓</div><div class="dot done">✓</div></div><button class="primary" id="claim">Aktivieren →</button>`,'claim');$('claim').onclick=()=>{if(mode==='claim'){delete state.pending;done()}};return;}newQuestion();quiz.message='Richtig! Energieeinheit aktiviert.';renderQuiz();}else{quiz.tries++;if(quiz.tries===2){abandon(state.profile,q.op);newQuestion();quiz.message='Neue Aufgabe – du behältst deine bisherigen Erfolge.';renderQuiz();}else{quiz.disabled.push(i);quiz.message=q.hint;renderQuiz();}}save();}
+function renderQuiz(){const q=quiz.q;panel(`<div class="eyebrow">ENERGIE-AKTIVIERUNG</div><h2>${quiz.title}</h2><p>${quiz.desc}</p><div class="dots">${[1,2,3].map(n=>`<div class="dot ${n<=quiz.count?'done':''}">${n<=quiz.count?'✓':n}</div>`).join('')}</div><div class="question">${fmt(q.a)} ${q.op} ${fmt(q.b)} = ?</div><div class="choices">${q.opts.map((v,i)=>`<button data-index="${i}" ${quiz.disabled.includes(i)?'disabled class="wrong"':''}>${fmt(v)}</button>`).join('')}</div><div class="feedback" role="status">${quiz.message||'Wähle die richtige Lösung.'}</div><div class="nova-quiz"><button id="novaQuiz" aria-label="NOVA um Ermutigung bitten"><span class="nova-eye" aria-hidden="true"></span> NOVA fragen</button><span id="novaQuizText" aria-live="polite">${!state.unlocked?'Ich bin NOVA. Ich bin von Anfang an für dich da!':'Du hast Zeit. Ich bin an deiner Seite.'}</span></div>${state.unlocked?'<button class="close" id="cancelQuiz">Abbrechen</button>':''}`,'quiz');document.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>answer(Number(b.dataset.index)));$('novaQuiz').onclick=()=>talkNova(true);if($('cancelQuiz'))$('cancelQuiz').onclick=()=>{const cancel=quiz.cancel;quiz=null;cancel();};}
+function answer(i){if(!quiz||mode!=='quiz'||quiz.disabled.includes(i))return;let q=quiz.q;let correct=q.opts[i]===q.c;if(!correct||quiz.count!==2)sfx(correct);updateProfile(state.profile,q.op,correct,(performance.now()-quiz.since)/1000,quiz.tries>0);if(correct){quiz.count++;state.partial??={};state.partial[quiz.title]=quiz.count%3;if(quiz.count===3){let done=quiz.done,title=quiz.title;state.pending=title;save();quiz=null;panel(`<div class="eyebrow">ENERGIE VOLLSTÄNDIG</div><h2>${title===chargeTitle?'Schild aufgeladen!':title===retryTitle?'Flug freigeschaltet!':title+' bereit!'}</h2><p>Drei Aufgaben richtig gelöst.</p><div class="dots"><div class="dot done">✓</div><div class="dot done">✓</div><div class="dot done">✓</div></div><button class="primary" id="claim">Aktivieren →</button>`,'claim');celebrate(title);$('claim').onclick=()=>{if(mode==='claim'){delete state.pending;done()}};return;}newQuestion();quiz.message='Richtig! Energieeinheit aktiviert.';renderQuiz();}else{quiz.tries++;if(quiz.tries===2){abandon(state.profile,q.op);newQuestion();quiz.message='Neue Aufgabe – du behältst deine bisherigen Erfolge.';renderQuiz();}else{quiz.disabled.push(i);quiz.message=q.hint;renderQuiz();}}save();}
 function interact(){if(mode==='play'&&!flight&&near)near.action();}
 $('interact').onclick=interact;$('action').onclick=interact;
 function launch(dir){if(!state.owned.jet)return toast('Ein Jetpack ist erforderlich.');if(flight)return;flight={t:0,from:player.position.clone(),to:new T.Vector3(dir===1?13:-12,0,-16)};yaw=dir===1?-Math.PI/2:Math.PI/2;player.rotation.y=dir===1?-Math.PI/2:Math.PI/2;flames.visible=true;toast('Jetpack aktiviert!');}
@@ -315,6 +382,7 @@ function toolFrame(dt){
 function tapItem(k){
  if(mode!=='play'||flight)return;
  if(k==='cell'&&state.spent)return toast('Die Energiezelle versorgt bereits den Reaktorturm.');
+ if(k==='shield'&&(state.flightUsed??state.finished)&&!state.shieldReady)return toast('Für den nächsten Flug kannst du den Schild am NEXUS-Kern mit drei Lösungen aufladen.');
  if(!state.owned[k]){
    if(['rep','east'].includes(near?.id))return openRep();
    return openHelp(k)
@@ -338,7 +406,7 @@ function highlight(){
 }
 function detour(){state.bonusRoute=true;requested=null;guideActive=true;play();toast('Folge dem Pfeil zu NOVAs Stern. Über die Karte kannst du den Abstecher beenden.')}
 
-const mission=expedition({animate,detour,replay:showRunIntro,$,panel,play,save,toast,beginQuiz,launch,travel,finish,fx:sfx,goMap:k=>{play();openHelp(k)},sceneUpdate:applyState,get:()=>({state,pos:player.position}),end:showEnd});
+const mission=expedition({celebrate,animate,detour,replay:showRunIntro,$,panel,play,save,toast,beginQuiz,launch,travel,finish,fx:sfx,goMap:k=>{play();openHelp(k)},sceneUpdate:applyState,get:()=>({state,pos:player.position}),end:showEnd});
 function openRep(){mission.equipment()}
 function updateObjective(){
  const nav=navigation(state,player.position,requested);
@@ -374,36 +442,107 @@ function travel(done){
 function hideUI(){closeNova();keys.clear();stopJoy();$('toast').classList.remove('show');for(const id of ['dialog','hud','controls','start','interact','guide','race','skip'])$(id).hidden=true}
 function track(name){for(const id of ['music','score']){let el=$(id);if(id!==name||!soundOn)el.pause();else{el.volume=id==='score'?.56:.27;el.play().catch(()=>{})}}}
 function finish(){
- save();hideUI();mode='brief';showRunIntro()
+ save();hideUI();showRunIntro();
+ if(mode==='brief')celebrate('core')
+}
+function training(title){
+ const charging=title===chargeTitle;
+ beginQuiz(title,charging?'Drei richtige Lösungen laden deinen Schild für den nächsten Flug auf.':'Drei richtige Lösungen schalten den nächsten Flug frei.',()=>{
+  earnFlight(state,title);save();showRunIntro()
+ },showRunIntro)
+}
+function retryScreen(reason){
+ const n=state.partial?.[retryTitle]||0;
+ panel(`<div class="eyebrow">FINALE · NEUER VERSUCH</div><h2>${reason||'Noch ein Flug?'}</h2>
+ <p>${reason==='Zeit abgelaufen!'?'Zünde den Turbo früher oder wähle den Flug mit mehr Zeit.':reason?'Wechsle die Spur, bevor du den Ring erreichst.':'Dein bisheriger Erfolg bleibt gespeichert.'}</p>
+ <p>Alle Module bleiben erhalten. Löse drei Aufgaben für den nächsten Flug. Danach kannst du den Schild mit drei weiteren Lösungen aufladen oder ohne Schild fliegen.</p>
+ <button class="primary" id="retry">Flug freischalten · ${n}/3 →</button>
+ <button id="backCore" class="secondary">Zurück zum Kern</button>${state.finished?'<button class="close" id="results">Zur Auswertung</button>':''}`,'retry');
+ $('retry').onclick=()=>training(retryTitle);$('backCore').onclick=play;
+ if($('results'))$('results').onclick=()=>showEnd()
 }
 function showRunIntro(){
- panel('<div class="eyebrow">FINALE · 3 / 3 MODULE</div><h2>Die Brücke zerfällt!</h2><p>Fliege durch die blauen Ringe. Wechsle mit ← und → oder den Tasten A und D die Spur. Am Handy tippst du auf die Pfeile. '+(state.secret?'★ NOVAs Stern ist aktiv. Dein Schild hält drei Treffer aus.':'Dein Schild hält zwei Treffer aus.')+'</p><button class="primary" id="raceGo">Schild und Jetpack starten →</button><button class="secondary" id="slow">Schild und Jetpack langsam starten</button><button class="close" id="wait">Zurück zum Kern</button>','brief');
+ const {locked,capacity}=flightStatus(state);
+ if(locked)return retryScreen();
+ const n=state.partial?.[chargeTitle]||0;
+ panel(`<div class="eyebrow">FINALE · 3 / 3 MODULE</div><h2>Die Brücke zerfällt!</h2>
+ <p>Fliege durch neun blaue Ringe. Wechsle mit den Pfeilen oder A und D die Spur. Das Jetpack fliegt von selbst vorwärts.</p>
+ <div class="launchTip"><b>⚡ Einmal Turbo für 3 Sekunden</b><br>Tippe auf „Turbo“ oder drücke die Leertaste. Beim schnellen Flug brauchst du den Schub, um das Schiff rechtzeitig zu erreichen.</div>
+ <div class="chargeLine">${capacity?(state.secret?'★ NOVAs Stern aktiv · ':'')+'Schild bereit · '+capacity+' Treffer':'Schild leer · Ohne Schutz beendet der erste Treffer den Flug.'}</div>
+ ${capacity?'':'<button id="recharge" class="secondary">Schild aufladen · '+n+'/3 Aufgaben</button>'}
+ <button class="primary" id="raceGo">Schnell${capacity?'':' ohne Schild'} <span>13 s →</span></button>
+ <button class="secondary" id="slow">Mehr Zeit${capacity?'':' ohne Schild'} · 18 s</button>
+ <button class="close" id="wait">Zurück zum Kern</button>`,'brief');
+ if(!capacity)$('recharge').onclick=()=>training(chargeTitle);
  $('raceGo').onclick=()=>startRun(false);$('slow').onclick=()=>startRun(true);$('wait').onclick=play;
 }
-function startRun(slow){
- hideUI();mode='race';run={capacity:state.secret?3:2,speed:slow?2.45:4.7,lane:0,hits:0,gate:0,elapsed:0};
+function prepareShip(){
  for(const gate of gates)gate.unit.visible=true;
- runway.visible=ship.visible=true;trail.visible=false;ship.position.set(0,0,-51);ship.rotation.set(0,0,0);player.position.set(0,.35,45);player.rotation.y=0;flames.visible=true;shield.visible=true;camera.position.set(0,4,51);$('race').hidden=false;raceText()
+ runway.visible=ship.visible=true;trail.visible=false;ship.position.set(0,0,-51);ship.rotation.set(0,0,0);
+ player.visible=nova.visible=true;player.rotation.y=0;flames.visible=true;camera.position.set(0,4,51)
+}
+function startRun(slow){
+ if(mode!=='brief')return;
+ const attempt=takeOff(state,slow);
+ if(!attempt)return retryScreen();
+ save();hideUI();mode='race';run=attempt;prepareShip();
+ player.position.set(0,.35,45);shield.visible=!!run.capacity;
+ $('race').hidden=false;$('boost').disabled=false;$('boost').textContent='⚡ Turbo';
+ $('boost').classList.remove('firing');clock.getDelta();raceText()
 }
 function raceText(){
- const g=gates[run.gate];$('raceText').textContent=g?'Ring '+(run.gate+1)+' / 9  ·  '+['Links','Mitte','Rechts'][g.safe+1]+'  ·  Schild '+(run.capacity-run.hits)+'/'+run.capacity:'Zum Schiff!'
+ const g=gates[run.gate],remaining=Math.max(0,run.limit-run.elapsed);
+ $('raceText').textContent=g?'Ring '+(run.gate+1)+' / 9  ·  '+['Links','Mitte','Rechts'][g.safe+1]+'  ·  '+(run.capacity?'Schild '+(run.capacity-run.hits)+'/'+run.capacity:'Ohne Schild'):'Zum Schiff!';
+ $('seconds').textContent=(Math.ceil(remaining*10)/10).toFixed(1).replace('.',',')+' s';
+ $('timeLeft').style.transform='scaleX('+remaining/run.limit+')';
+ $('countdown').classList.toggle('urgent',remaining<=4);
+ if(run.turbo!==null){
+   const t=Math.max(0,3-(run.elapsed-run.turbo));
+   $('boost').classList.toggle('firing',t>0);$('boost').textContent=t?'⚡ '+t.toFixed(1).replace('.',',')+' s':'Verbraucht';
+   flames.scale.y=t?2.45:1
+ }
 }
+function turbo(){if(mode==='race'&&ignite(run)){$('boost').disabled=true;sfx(true);raceText()}}
+$('boost').onclick=turbo;
 function lane(d){if(mode==='race')run.lane=clamp(run.lane+d,-1,1)}
 $('moveL').onclick=()=>lane(-1);$('moveR').onclick=()=>lane(1);
-window.addEventListener('keydown',e=>{if(mode!=='race'||e.repeat)return;if(['KeyA','ArrowLeft'].includes(e.code))lane(-1);if(['KeyD','ArrowRight'].includes(e.code))lane(1)});
+window.addEventListener('keydown',e=>{if(mode!=='race'||e.repeat)return;if(e.code==='Space'){e.preventDefault();turbo()}if(['KeyA','ArrowLeft'].includes(e.code))lane(-1);if(['KeyD','ArrowRight'].includes(e.code))lane(1)});
 function resetRun(){
- runway.visible=ship.visible=flames.visible=shield.visible=false;player.visible=nova.visible=true;player.position.set(16,0,-1);yaw=0;velY=0;$('race').hidden=true
+ runway.visible=ship.visible=flames.visible=shield.visible=false;flames.scale.y=1;player.visible=nova.visible=true;player.position.set(16,0,-1);yaw=0;velY=0;$('race').hidden=true
+}
+function failRun(reason){resetRun();mode='retry';save();retryScreen(reason)}
+let filmVictory=false;
+function startFilm(won){
+ filmVictory=won;
+ hideUI();mode='cinema';finalTime=0;flames.scale.y=1;
+ if(won){state.finished=true;save()}else{
+   prepareShip();for(const gate of gates)gate.unit.visible=false;
+   player.position.set(0,.35,-46);nova.position.set(1,1.8,-46)
+ }
+ sky(true);$('skip').hidden=false;$('score').currentTime=0;track('score');shield.visible=false
 }
 function runFrame(dt){
- const p=player.position;run.elapsed+=dt;
- p.z-=dt*run.speed;p.x+=(run.lane*2.6-p.x)*(1-Math.exp(-11*dt));
- p.y=.3+.08*Math.sin(time*7);shield.visible=run.hits<run.capacity;
- const g=gates[run.gate];
- if(g&&p.z<=g.z){if(Math.abs(p.x-2.6*g.safe)>1.24){run.hits++;sfx(false);if(run.hits>run.capacity){resetRun();panel('<h2>Noch ein Flug!</h2><p>Alle Module und deine Ausrüstung bleiben erhalten. Versuche es mit mehr Zeit.</p><button class="primary" id="retry">Langsamer starten</button><button id="backCore">Zurück zum Kern</button>','retry');$('retry').onclick=()=>startRun(true);$('backCore').onclick=play;return}}else sfx(true);g.unit.visible=false;run.gate++;raceText()}
- for(const bit of bits){bit.position.copy(bit.userData.origin);bit.position.y-=Math.max(0,bit.position.z-p.z)*.65;bit.rotation.x+=dt}
- camera.position.set(p.x*.43,4.1,p.z+7);camTarget.set(p.x*.42,1,p.z-6);
- if(p.z<=-46){hideUI();mode='cinema';finalTime=0;state.finished=true;save();sky(true);$('skip').hidden=false;$('score').currentTime=0;track('score');shield.visible=false}
+ const p=player.position;
+ // Physics and timer advance together even on slower devices.
+ while(dt>0&&mode==='race'){
+   const step=Math.min(dt,.04);dt-=step;
+   p.z-=flightStep(run,step);p.x+=(run.lane*2.6-p.x)*(1-Math.exp(-14*step));
+   const g=gates[run.gate];
+   if(g&&p.z<=g.z){
+    if(Math.abs(p.x-2.6*g.safe)>1.24){
+      run.hits++;sfx(false);
+      if(run.hits>run.capacity)return failRun('Barriere getroffen!')
+    }else sfx(true);
+    g.unit.visible=false;run.gate++
+   }
+   if(p.z<=-46)return startFilm(true);
+   if(run.elapsed>=run.limit){sfx(false);return failRun('Zeit abgelaufen!')}
+ }
+ raceText();p.y=.3+.08*Math.sin(time*7);shield.visible=run.hits<run.capacity;
+ for(const bit of bits){bit.position.copy(bit.userData.origin);bit.position.y-=Math.max(0,bit.position.z-p.z)*.65;bit.rotation.x+=.025}
+ camera.position.set(p.x*.43,4.1,p.z+7);camTarget.set(p.x*.42,1,p.z-6)
 }
+document.addEventListener('visibilitychange',()=>clock.getDelta());
 function film(dt){
  const t=finalTime+=dt;
  if(t<3){player.position.lerp(new T.Vector3(0,1,-50),dt*2);nova.position.lerp(ship.position,dt*2);camera.position.set(7-t,3.5,-44-t);camTarget.set(0,1,-50)}
@@ -414,31 +553,33 @@ function film(dt){
   for(let i=0;i<bits.length;i++){const b=bits[i];b.position.y-=dt*(1+i%6);b.rotation.z+=dt}
   if(t>9)runway.visible=false;
  }
- if(t>=20)showEnd()
+ if(t>=20)showEnd(filmVictory)
 }
-$('skip').onclick=()=>{if(mode==='cinema')showEnd();else if(mode==='intro')startGate()};
-function showEnd(){
+$('skip').onclick=()=>{if(mode==='cinema')showEnd(filmVictory);else if(mode==='intro')startGate()};
+function showEnd(won=false){
  hideUI();resetRun();sky(true);track('music');
  const stats=OPS.map(op=>'<span>'+({'+':'Addition','−':'Subtraktion','·':'Multiplikation',':':'Division'}[op])+'</span><strong>'+state.profile[op].right+' richtig</strong>').join('');
  const total=OPS.reduce((a,k)=>a+state.profile[k].right,0);
- panel('<div class="eyebrow">ENDE DER HAUPTMISSION · 3 / 3 MODULE</div><div class="gem">✦</div><h2>Mission erfolgreich!</h2><p id="salute"></p><strong>'+total+' Aufgaben gelöst</strong><div class="stats">'+stats+'</div><p>'+(state.secret?'★ NOVAs Stern gefunden! Dein Schild hält drei Treffer aus.':'Du hast gewonnen! Im freiwilligen Geheimversteck wartet ein Stern für NOVA. Damit kannst du die Flucht mit einem zusätzlichen Schildtreffer wiederholen.')+'</p><button class="primary" id="homeEnd">Zum Startbildschirm →</button><button class="secondary" id="explore">'+(state.secret?'Freiwillig weiter erkunden':'Zum freiwilligen Geheimversteck')+'</button>'+(state.secret?'<button class="secondary" id="raceAgain">Flucht mit Stern wiederholen</button>':'')+'<button class="close" id="againFilm">Abflug noch einmal ansehen</button>','end');
+ panel('<div class="eyebrow">ENDE DER HAUPTMISSION · 3 / 3 MODULE</div><div class="gem">✦</div><h2>Mission erfolgreich!</h2><p id="salute"></p><strong>'+total+' Aufgaben gelöst</strong><div class="stats">'+stats+'</div><p>'+(state.secret?'★ NOVAs Stern verstärkt einen geladenen Schild auf drei Treffer.':'Im freiwilligen Geheimversteck wartet ein Stern für NOVA. Mit ihm hält ein voller Schild drei statt zwei Treffer aus.')+'</p><button class="primary" id="homeEnd">Zum Startbildschirm →</button><button class="secondary" id="explore">'+(state.secret?'Freiwillig weiter erkunden':'Zum freiwilligen Geheimversteck')+'</button>'+'<button class="secondary" id="raceAgain">Flucht wiederholen</button>'+'<button class="close" id="againFilm">Abflug noch einmal ansehen</button>','end');
+ if(won){celebrate('finish');$('salute').hidden=true}
  $('salute').textContent='Geschafft, '+state.name+'! Die Samenbank ist gerettet. Du und NOVA seid sicher entkommen.';
- if(state.secret)$('raceAgain').onclick=()=>{sky();showRunIntro()};$('homeEnd').onclick=homeScreen;$('explore').onclick=()=>{sky();guideActive=true;play()};$('againFilm').onclick=()=>{startRun(true);run.gate=9;player.position.z=-46;runFrame(0)}
+ $('raceAgain').onclick=()=>{sky();showRunIntro()};$('homeEnd').onclick=homeScreen;$('explore').onclick=()=>{sky();guideActive=true;play()};$('againFilm').onclick=()=>startFilm(false)
 }
 function homeScreen(){hideUI();mode='menu';sky();$('start').hidden=false;$('continueBtn').hidden=!stored();$('cover').hidden=false;track('');fillStudio(stored())}
 let introTime=0;
 function startGate(){hideUI();capsule.position.y=0;player.visible=nova.visible=true;beginQuiz('Landekapsel','Löse drei Aufgaben und öffne die Luke.',()=>{state.unlocked=true;play();toast('NOVA begleitet dich. Tippe auf den Roboter für einen Tipp.')})}
 function begin(resume=false){
  const prev=resume?stored():null;
- hideUI();$('cover').hidden=true;state=prev||fresh();requested=null;mission.leaveCave();near=null;shield.visible=false;guideActive=true;flight=null;velY=0;opOrder=[];novaPlayCount=novaQuizCount=0;novaLastTarget=null;
+ hideUI();$('cover').hidden=true;state=prev||fresh();if(state.muted)soundOn=false;requested=null;mission.leaveCave();near=null;shield.visible=false;guideActive=true;flight=null;velY=0;opOrder=[];novaPlayCount=novaQuizCount=0;novaLastTarget=null;
  {state.name=$('playerName').value.trim()||'Explorer';state.suit=$('suit').value;state.avatar=$('avatar').value;state.hair=$('hair').value;state.skin=$('skin').value}
- player.position.set(state.x,0,state.z);nova.position.set(state.x+1.5,1.65,state.z);yaw=0;pitch=.32;applyState();save();if(!resume&&!soundOn)toggleSound();else track('music');
+ player.position.set(state.x,0,state.z);nova.position.set(state.x+1.5,1.65,state.z);yaw=0;pitch=.32;applyState();save();if(!soundOn&&!state.muted)toggleSound();else track('music');$('sound').textContent=soundOn?'♫':'♩';$('sound').setAttribute('aria-pressed',String(soundOn));
  if(state.pending){
+   if(earnFlight(state,state.pending)){delete state.pending;save();return showRunIntro()}
    if(state.pending==='Landekapsel')state.unlocked=true;
    else for(const [k,[name]] of Object.entries(gear))if(name===state.pending)state.owned[k]=true;
    delete state.pending
  }
- if(state.finished)return showEnd();if(state.unlocked)return play();
+ if(state.launchReady)return showRunIntro();if(state.finished)return showEnd();if(state.unlocked)return play();
  introTime=0;mode='intro';$('skip').hidden=false;player.visible=nova.visible=false;capsule.position.y=18;
 }
 $('startBtn').onclick=()=>{if(stored()&&!confirm('Eine neue Expedition ersetzt deinen Spielstand der Vollversion. Neu beginnen?'))return;begin()};$('continueBtn').onclick=()=>begin(true);
@@ -446,25 +587,25 @@ $('pause').onclick=()=>{if(flight)return;save();panel('<h2>Pause</h2><p>Bewege d
 
 function openHelp(item){if(mode!=='play')return;if(flight){toast('Du bist gerade im Flug. Die Karte ist nach der Landung wieder verfügbar.');return;}if(typeof item==='string'&&gear[item])requested=item;
 const nav=navigation(state,player.position,requested);
-panel(`<div class="help-heading"><div><div class="eyebrow">NEXUS / NAVIGATION</div><h2>Übersichtskarte</h2></div><button id="closeHelp" class="map-close" aria-label="Karte schließen">×</button></div><div class="map-layout"><div><canvas id="largeMap" width="800" height="860" aria-label="Karte der gesamten Spielwelt. ${nav?'Nächstes Ziel: '+nav.name+'. ':''}Die Schlucht liegt zwischen West- und Ostufer. Die Jetpack-Plattformen sind am nördlichen Abschnitt markiert."></canvas><div class="map-legend"><span><i class="legend-player">▲</i> Du</span><span><i class="legend-target">●</i> Ziel</span><span><i class="legend-flight">┄</i> Flugstrecke</span></div></div><div class="map-instruction"><div class="eyebrow">DEIN NÄCHSTES ZIEL</div><h3>${nav?nav.name:'Mission abgeschlossen'}</h3><p>${nav?nav.hint:'Du kannst die Welt weiterhin frei erkunden.'}</p>${nav?.via?'<p class="map-via">Zwischenziel: ${nav?.next?.name}</p>':''}<p class="map-note">Die Karte ist nach Norden ausgerichtet. Die weiße Spitze zeigt deine Blickrichtung. Folge der gelben Linie.</p><div class="bonus">★ ${state.secret?'Stern gefunden · 3 Schildtreffer':'Geheimversteck · freiwillig'}${state.secret?'':'<p>Scanne die Kiste nordöstlich des Wächters. NOVAs Stern schützt dich bei der Flucht vor einem weiteren Treffer.</p>'}${state.secret||state.finished?'':'<button id="bonusNav">'+(state.bonusRoute?'Zurück zur Hauptmission':'Weg zum Stern anzeigen')+'</button>'}</div></div></div>${nav?`<button id="guideToggle" class="primary">${guideActive?'Wegweiser ausschalten':'Wegweiser einschalten'} <span>${guideActive?'×':'↑'}</span></button>`:''}<button id="backHelp" class="secondary">Zurück zum Spiel</button>`,'help');drawExpeditionMap($('largeMap'),player.position,yaw,nav,state);$('closeHelp').onclick=$('backHelp').onclick=play;if($('bonusNav'))$('bonusNav').onclick=()=>{if(!state.bonusRoute)return detour();state.bonusRoute=false;requested=null;guideActive=true;play()};if(nav)$('guideToggle').onclick=()=>{guideActive=!guideActive;play();toast(guideActive?'Wegweiser aktiviert. Er zeigt das nächste Ziel.':'Wegweiser ausgeschaltet.');};}
+panel(`<div class="help-heading"><div><div class="eyebrow">NEXUS / NAVIGATION</div><h2>Übersichtskarte</h2></div><button id="closeHelp" class="map-close" aria-label="Karte schließen">×</button></div><div class="map-layout"><div><canvas id="largeMap" width="800" height="860" aria-label="Karte der gesamten Spielwelt. ${nav?'Nächstes Ziel: '+nav.name+'. ':''}Die Schlucht liegt zwischen West- und Ostufer. Die Jetpack-Plattformen sind am nördlichen Abschnitt markiert."></canvas><div class="map-legend"><span><i class="legend-player">▲</i> Du</span><span><i class="legend-target">●</i> Ziel</span><span><i class="legend-flight">┄</i> Flugstrecke</span></div></div><div class="map-instruction"><div class="eyebrow">DEIN NÄCHSTES ZIEL</div><h3>${nav?nav.name:'Mission abgeschlossen'}</h3><p>${nav?nav.hint:'Du kannst die Welt weiterhin frei erkunden.'}</p>${nav?.via?'<p class="map-via">Zwischenziel: ${nav?.next?.name}</p>':''}<p class="map-note">Die Karte ist nach Norden ausgerichtet. Die weiße Spitze zeigt deine Blickrichtung. Folge der gelben Linie.</p><div class="bonus">★ ${state.secret?'Stern gefunden · 3 Treffer mit vollem Schild':'Geheimversteck · freiwillig'}${state.secret?'':'<p>Scanne die Kiste nordöstlich des Wächters. NOVAs Stern schützt dich bei der Flucht vor einem weiteren Treffer.</p>'}${state.secret||state.finished?'':'<button id="bonusNav">'+(state.bonusRoute?'Zurück zur Hauptmission':'Weg zum Stern anzeigen')+'</button>'}</div></div></div>${nav?`<button id="guideToggle" class="primary">${guideActive?'Wegweiser ausschalten':'Wegweiser einschalten'} <span>${guideActive?'×':'↑'}</span></button>`:''}<button id="backHelp" class="secondary">Zurück zum Spiel</button>`,'help');drawExpeditionMap($('largeMap'),player.position,yaw,nav,state);$('closeHelp').onclick=$('backHelp').onclick=play;if($('bonusNav'))$('bonusNav').onclick=()=>{if(!state.bonusRoute)return detour();state.bonusRoute=false;requested=null;guideActive=true;play()};if(nav)$('guideToggle').onclick=()=>{guideActive=!guideActive;play();toast(guideActive?'Wegweiser aktiviert. Er zeigt das nächste Ziel.':'Wegweiser ausgeschaltet.');};}
 $('help').onclick=openHelp;$('openMap').onclick=openHelp;
 function stopNovaSpeech(){if(novaUtterance){try{window.speechSynthesis?.cancel();}catch{}novaUtterance=null;}}
-function speakNova(text){stopNovaSpeech();if(!soundOn||!window.speechSynthesis||typeof window.SpeechSynthesisUtterance!=='function')return;try{const voices=window.speechSynthesis.getVoices();const german=voices.find(v=>v.lang.toLowerCase()==='de-de'&&v.localService)||voices.find(v=>v.lang.toLowerCase().startsWith('de'));const u=new window.SpeechSynthesisUtterance(text);u.lang='de-DE';if(german)u.voice=german;u.rate=.98;u.pitch=1.14;u.volume=.88;novaUtterance=u;u.onend=u.onerror=()=>{if(novaUtterance===u)novaUtterance=null;};window.speechSynthesis.speak(u);}catch{novaUtterance=null;}}
+function speakNova(text,joy=false){stopNovaSpeech();if(!soundOn||!window.speechSynthesis||typeof window.SpeechSynthesisUtterance!=='function')return;try{const voices=window.speechSynthesis.getVoices();const german=voices.find(v=>v.lang.toLowerCase()==='de-de'&&v.localService)||voices.find(v=>v.lang.toLowerCase().startsWith('de'));const u=new window.SpeechSynthesisUtterance(text);u.lang='de-DE';if(german)u.voice=german;u.rate=joy?1.06:.98;u.pitch=joy?1.29:1.14;u.volume=.88;novaUtterance=u;u.onend=u.onerror=()=>{if(novaUtterance===u)novaUtterance=null;};window.speechSynthesis.speak(u);}catch{novaUtterance=null;}}
 function closeNova(){clearTimeout(novaTimer);const bubble=$('novaBubble');if(bubble)bubble.hidden=true;stopNovaSpeech();}
 function talkNova(inQuiz=false){if(inQuiz){if(mode!=='quiz')return;const advice=novaAdvice({phase:'quiz',index:novaQuizCount++});$('novaQuizText').textContent=advice.text;speakNova(advice.text);return;}if(mode!=='play'||flight)return;const nav=navigation(state,player.position,requested);let index=novaPlayCount++;if(index>0&&novaLastTarget!==null&&nav?.id!==novaLastTarget)index=3;novaLastTarget=nav?.id||null;const advice=!state.secret&&(near?.id==='secret'||state.bonusRoute||nav?.id==='secret'||(state.bot&&index%3===1))?{text:'Im Geheimversteck liegt ein Stern für mich! Scanne die Kiste. Dann hält dein Schild bei der Flucht drei statt zwei Treffer aus. Die Karte zeigt dir den Weg.',map:true}:index%3===0&&index>0&&nav?{text:nav.hint+' Die Karte zeigt dir den Weg.',map:true}:novaAdvice({phase:'play',target:nav?.id,finished:state.finished,index});clearTimeout(novaTimer);$('novaMessage').textContent=advice.text;$('novaMap').hidden=!advice.map;$('novaBubble').hidden=false;speakNova(advice.text);novaTimer=setTimeout(()=>{$('novaBubble').hidden=true;},14000);}
 $('novaTalk').onclick=()=>talkNova();$('novaClose').onclick=closeNova;$('novaMap').onclick=openHelp;
 function updateGuide(){const g=$('guide');if(!g)return;const nav=guideActive&&mode==='play'&&!flight?navigation(state,player.position,requested):null;g.hidden=!nav;if(!nav)return;const dx=nav.next.x-player.position.x,dz=nav.next.z-player.position.z,dist=nav.distance;$('guideArrow').style.transform=`rotate(${Math.atan2(dx,-dz)+yaw}rad)`;$('guideName').textContent=nav.next.name;$('guideDistance').textContent=near?.id===nav.id?'Du bist am Ziel · Aktion drücken':`${Math.round(dist)} m · Richtung des Pfeils`;}
-let time=0;function frame(){requestAnimationFrame(frame);let dt=Math.min(.09,clock.getDelta());if(mode==='menu')return;time+=dt;waterM.uniforms.time.value=time;repCore.rotation.y+=dt;repCore.position.y=1.75+Math.sin(time*2)*.13;holo.rotation.y+=dt*.7;energy.rotation.y+=dt;energy.position.y=6.8+Math.sin(time*1.6)*.18;for(let o of fall){o.position.y-=dt*4;if(o.position.y<.5)o.position.y=11;}
-scenery(dt);let moving=false;if(mode==='play'){if(flight){flight.t+=dt/2.5;const t=clamp(flight.t,0,1),s=t*t*(3-2*t);player.position.lerpVectors(flight.from,flight.to,s);player.position.y=Math.sin(t*Math.PI)*4.8;flames.visible=true;if(t>=1){flight=null;flames.visible=false;player.position.y=0;updateObjective();save();}}else{let x=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,z=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y;let len=Math.hypot(x,z);if(len>.08){if(len>1){x/=len;z/=len;}let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=keys.has('ShiftLeft')?7:4.8;let px=player.position.x,pz=player.position.z;if(canMove(px+dx*dt*speed,pz))player.position.x+=dx*dt*speed;if(canMove(player.position.x,pz+dz*dt*speed))player.position.z+=dz*dt*speed;let angle=Math.atan2(-dx,-dz);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*12);moving=true;}if(player.position.y>0||velY>0){velY-=dt*12;player.position.y=Math.max(0,player.position.y+velY*dt);if(player.position.y===0)velY=0;}}
+let time=0;function frame(){requestAnimationFrame(frame);const elapsed=clock.getDelta();let dt=Math.min(.09,elapsed);if(mode==='menu'||document.hidden)return;time+=dt;waterM.uniforms.time.value=time;repCore.rotation.y+=dt;repCore.position.y=1.75+Math.sin(time*2)*.13;holo.rotation.y+=dt*.7;energy.rotation.y+=dt;energy.position.y=6.8+Math.sin(time*1.6)*.18;for(let o of fall){o.position.y-=dt*4;if(o.position.y<.5)o.position.y=11;}
+scenery(dt);let moving=false;if(mode==='play'){if(flight){flight.t+=dt/2.5;const t=clamp(flight.t,0,1),s=t*t*(3-2*t);player.position.lerpVectors(flight.from,flight.to,s);player.position.y=Math.sin(t*Math.PI)*4.8;flames.visible=true;if(t>=1){flight=null;flames.visible=false;player.position.y=0;updateObjective();save();}}else{let x=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,z=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y;let len=Math.hypot(x,z);if(len>.08){if(len>1){x/=len;z/=len;}let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=keys.has('ShiftLeft')?8.6:5.8;let px=player.position.x,pz=player.position.z;if(canMove(px+dx*dt*speed,pz))player.position.x+=dx*dt*speed;if(canMove(player.position.x,pz+dz*dt*speed))player.position.z+=dz*dt*speed;let angle=Math.atan2(-dx,-dz);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*12);moving=true;}if(player.position.y>0||velY>0){velY-=dt*12;player.position.y=Math.max(0,player.position.y+velY*dt);if(player.position.y===0)velY=0;}}
 near=null;for(let p of points){if(Math.hypot(player.position.x-p.x,player.position.z-p.z)<p.r){near=p;break;}}highlight();$('interact').hidden=!near||!!flight;if(near){let label=near.id==='secret'?(state.secret?'Stern ansehen':'★ Geheimversteck · Bonus'):mission.options(near.id).length?locations[near.id][2]+' · Item wählen':near.label;$('interact').textContent=label+(matchMedia('(pointer:coarse)').matches?'':' · E');}drawMap();updateGuide();autosave+=dt;if(autosave>5&&!flight){save();autosave=0;}}
-walk+=dt*(moving?9:2);for(let i=0;i<2;i++){let s=i===0?1:-1;legs[i].l.rotation.x=T.MathUtils.lerp(legs[i].l.rotation.x,moving?s*Math.sin(walk)*.55:0,dt*11);legs[i].shin.rotation.x=T.MathUtils.lerp(legs[i].shin.rotation.x,moving?Math.max(0,-s*Math.sin(walk))*.58:0,dt*11);arms[i].rotation.x=T.MathUtils.lerp(arms[i].rotation.x,moving?-s*Math.sin(walk)*.45:0,dt*11);}body.position.y=1.07+(moving?Math.abs(Math.sin(walk))*.045:Math.sin(time*2)*.012);
+walk+=dt*(moving?10.6:2);for(let i=0;i<2;i++){let s=i===0?1:-1;legs[i].l.rotation.x=T.MathUtils.lerp(legs[i].l.rotation.x,moving?s*Math.sin(walk)*.55:0,dt*11);legs[i].shin.rotation.x=T.MathUtils.lerp(legs[i].shin.rotation.x,moving?Math.max(0,-s*Math.sin(walk))*.58:0,dt*11);arms[i].rotation.x=T.MathUtils.lerp(arms[i].rotation.x,moving?-s*Math.sin(walk)*.45:0,dt*11);}body.position.y=1.07+(moving?Math.abs(Math.sin(walk))*.045:Math.sin(time*2)*.012);
 if(nova.visible&&mode!=='cinema'&&mode!=='tool'){const gap=camera.aspect<.61?1.03:1.45;tmp.set(player.position.x+gap*Math.cos(yaw)-.25*Math.sin(yaw),player.position.y+1.72+Math.sin(time*3)*.14,player.position.z-gap*Math.sin(yaw)-.25*Math.cos(yaw));nova.position.lerp(tmp,Math.min(1,dt*7));const face=Math.atan2(nova.position.x-camera.position.x,nova.position.z-camera.position.z);nova.rotation.y+=Math.atan2(Math.sin(face-nova.rotation.y),Math.cos(face-nova.rotation.y))*Math.min(1,dt*8);}
 
 if(mode==='menu'){return}
 else if(mode==='tool')toolFrame(dt);
 else if(mode==='intro'){
  introTime+=dt;const v=Math.min(1,introTime/4.5);capsule.position.y=18*(1-v)**2;camera.position.set(-15-5*v,7+capsule.position.y*.5,20);camTarget.set(-25,capsule.position.y+2,33);if(v===1)startGate()
-}else if(mode==='race')runFrame(dt);
+}else if(mode==='race')runFrame(elapsed);
 else if(mode==='cinema')film(dt);
 else if(mode==='soar'&&trip){
  const t=Math.min(1,trip.t+=dt/2.5),p=player.position;

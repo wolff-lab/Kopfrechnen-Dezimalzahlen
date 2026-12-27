@@ -13,7 +13,10 @@ Erkunde mit NOVA einen fremden Planeten. Entschlüssele die Forschungsstation, s
 - NOVA anklicken oder N drücken. Mit H, M, der Minikarte oder dem Hilfeknopf öffnest du die Übersicht. Der goldene Pfeil berücksichtigt Gebäude und zeigt dir auch den Weg zur richtigen Flugplattform.
 - Drei richtige Antworten öffnen die Kapsel. Weitere drei pro Gegenstand schalten die sechs Ausrüstungsstücke in frei wählbarer Reihenfolge frei. Beide Replikatoren bieten alle Gegenstände an.
 - Die vier Grundrechenarten wechseln in gemischten Vierergruppen. Pro Rechenart steigt das Niveau nach vier schnellen oder sechs fehlerfreien Lösungen in Folge. Wiederholte Schwierigkeiten senken das Niveau. Du hast unbegrenzt Zeit. Nach einem Fehler gibt es eine Hilfe und einen zweiten Versuch. Richtige Lösungen bleiben erhalten.
-- In der Flucht mit A/D, Links/Rechts oder den Bildschirmtasten die Spur wechseln. Der Schild fängt zwei Treffer ab. Optional führt die Karte zum Geheimversteck. Der NOVA-Scanner und der Zeichencode öffnen dort die Kiste mit dem goldenen Stern. Er verstärkt den Schild auf drei Treffer. Auch nach dem Sieg kannst du den Stern holen und die Flucht erneut spielen. Du kannst direkt mit mehr Zeit starten oder die Flucht erneut versuchen.
+- Nach jeder Station feiert NOVA deinen Erfolg mit einem persönlichen Lob, einer Animation und einem kurzen Erfolgston. Bei aktiviertem Ton und verfügbarer Sprachausgabe liest NOVA das Lob vor.
+- Beim Fluchtflug mit A/D, Links/Rechts oder den Bildschirmtasten die Spur wechseln. Der Countdown startet erst beim Abheben. Im schnellen Flug (13 Sekunden) den Turbo rechtzeitig per Leertaste oder Knopfdruck zünden. Er hält drei Sekunden und ist einmal pro Flug verfügbar. Mit mehr Zeit (18 Sekunden) ist das Ziel auch ohne Turbo erreichbar.
+- Beim ersten Start ist der Schild voll. Für jeden weiteren Flug nach einem Sieg oder einem Fehlversuch drei Aufgaben richtig lösen. Wer mit Schild fliegen will, löst danach drei weitere Aufgaben. Eine Ladung gilt für einen Flug und fängt zwei Treffer ab. Ohne Ladung beendet der erste Treffer den Flug.
+- Optional führt die Karte zum Geheimversteck. Der NOVA-Scanner und der Zeichencode öffnen dort die Kiste mit dem goldenen Stern. Er verstärkt den geladenen Schild auf drei Treffer. Auch nach dem Sieg kannst du den Stern holen. Den Abflugfilm kannst du jederzeit über die Auswertung erneut ansehen.
 - Nach dem Abflug erscheint die Auswertung mit „Ende der Hauptmission“. Das Geheimversteck ist freiwillig.
 
 ## Technik
@@ -22,4 +25,4 @@ Statisches HTML, CSS und JavaScript mit Three.js (MIT, siehe [Lizenz](vendor/THR
 
 Rufname, Figur und Fortschritt werden im lokalen Browserspeicher unter nexus-expedition-1 abgelegt, getrennt vom Prototyp. Auf gemeinsam genutzten Geräten einen Fantasienamen wählen und pro Person eine neue Expedition starten. Beim Neustart wird nach Bestätigung der letzte Spielstand ersetzt.
 
-Zum lokalen Start im Projektordner `python3 -m http.server 8000` ausführen und localhost auf Port 8000 öffnen. Mit `node checks.mjs` (Node 22.12 oder neuer) lassen sich Aufgabengenerator, Anpassung und die Wegführung prüfen.
+Zum lokalen Start im Projektordner `python3 -m http.server 8000` ausführen und localhost auf Port 8000 öffnen. Mit `node checks.mjs` (Node 22.12 oder neuer) lassen sich Aufgabengenerator, Anpassung, Wegführung und Flugregeln prüfen.
