@@ -1,9 +1,11 @@
-import {retryTitle,chargeTitle,flightStatus,earnFlight,takeOff,ignite,flightStep} from './finale.js?v=turbo1';
+import {landscape} from './landscape.js?v=ridge1';
+import {cameraHit,moveBody,safePlace,floorAt} from './terrain.js?v=ridge1';
+import {retryTitle,chargeTitle,flightStatus,earnFlight,takeOff,ignite,flightStep} from './finale.js?v=ridge1';
 import * as T from './vendor/three.module.js';
 import {OPS,fmt,freshProfile,generate,updateProfile,abandon} from './decimal.js';
 import {SoftwareRenderer} from './lite.js';
-import {gear,count,navigation,drawExpeditionMap,locations,blocked} from './atlas.js?v=turbo1';
-import {expedition} from './story.js?v=turbo1';
+import {gear,count,navigation,drawExpeditionMap,locations} from './atlas.js?v=ridge1';
+import {expedition} from './story.js?v=ridge1';
 import {novaAdvice} from './companion.js';
 const $=id=>document.getElementById(id), canvas=$('world'), scene=new T.Scene();
 let renderer;try{const gl=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;}catch(e){renderer=new SoftwareRenderer(canvas);console.info('NEXUS: vereinfachter Grafikmodus aktiv');}
@@ -13,19 +15,12 @@ let seed=1123;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/429
 const mat=(color,metalness=0,roughness=.7,emissive=0,emissiveIntensity=0)=>new T.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity});
 const dark=mat(0x222e39,.65,.38), shell=mat(0x9cafb5,.65,.4), black=mat(0x111f2a,.7,.35), cyan=mat(0x5cdcee,.25,.3,0x24c5ff,2.8), amber=mat(0xffbb65,.2,.3,0xff8420,1.8), rockMats=[mat(0x536662),mat(0x566967),mat(0x344c50),mat(0x81918e)], leaf=mat(0x375b4c), leaf2=mat(0x557c66), trunk=mat(0x394843);
 const boxG=new T.BoxGeometry(1,1,1),cylG=new T.CylinderGeometry(1,1,1,12),sphereG=new T.SphereGeometry(1,16,12),rockG=new T.DodecahedronGeometry(1,0);function mesh(g,m,x,y,z,sx=1,sy=1,sz=1,parent=scene){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;}const box=(m,x,y,z,a,b,c,p)=>mesh(boxG,m,x,y,z,a,b,c,p), cyl=(m,x,y,z,a,b,c,p)=>mesh(cylG,m,x,y,z,a,b,c,p), sphere=(m,x,y,z,a,b,c,p)=>mesh(sphereG,m,x,y,z,a,b,c,p);function group(x=0,y=0,z=0,parent=scene){const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;}
-function texture(){let c=document.createElement('canvas');c.width=c.height=256;let ctx=c.getContext('2d');ctx.fillStyle='#84978a';ctx.fillRect(0,0,256,256);for(let i=0;i<13000;i++){let a=rr(70,170);ctx.fillStyle=`rgba(${a},${a+8},${a},${rr(.08,.38)})`;ctx.fillRect(rr(0,256),rr(0,256),rr(1,5),rr(1,4));}let t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(16,16);t.colorSpace=T.SRGBColorSpace;return t;}
-const groundMat=mat(0x7b9b81);groundMat.map=texture();const edgeMat=mat(0x4a5754);box(edgeMat,-29,-3,0,42,5.8,113).renderOrder=-2;box(edgeMat,30,-3,0,42,5.8,113).renderOrder=-2;box(groundMat,-29,-.13,0,42,.25,113).renderOrder=-1;box(groundMat,30,-.13,0,42,.25,113).renderOrder=-1;
+let dusk=false;
+const sunsetColor=0xffe6be;
+sun.color.setHex(sunsetColor);
 // Ocean winding through the ravine, animated translucent surface.
 const waterM=new T.ShaderMaterial({uniforms:{time:{value:0}},vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 v;uniform float time;void main(){float w=sin(v.x*1.6+time*1.2+sin(v.y*.25))*sin(v.y*.65-time*.7);float f=pow(max(0.,w),7.);vec3 c=mix(vec3(.035,.22,.28),vec3(.30,.75,.80),.18+f*.42);gl_FragColor=vec4(c,1.);}`});let water=mesh(new T.PlaneGeometry(19,116),waterM,0,-3.3,0);water.rotation.x=-Math.PI/2;water.renderOrder=-3;
-// Layered mountain ridges and planet in sky.
-for(let i=0;i<32;i++){const a=i/32*Math.PI*2;const d=rr(95,150);const mountain=mesh(new T.ConeGeometry(rr(13,27),rr(17,45),5),rockMats[i%4],Math.cos(a)*d,-2,Math.sin(a)*d);mountain.rotation.y=rr(0,6);}
-// Paths and vegetation along edges. All gameplay routes kept clear.
-const pathM=mat(0x788780,.1,.9);box(pathM,-25,.012,9,5,.03,49).renderOrder=-.5;box(pathM,-16.5,.016,-16,17,.035,3).renderOrder=-.5;box(pathM,24,.012,-16,25,.03,4).renderOrder=-.5;
-const obstacles=[];function rock(x,z,s){const o=mesh(rockG,rockMats[nidx(4)],x,s*.35,z,s,s*rr(.55,1.3),s*rr(.7,1.5));o.rotation.set(rr(0,1),rr(0,7),rr(0,1));if(s>1.3)obstacles.push({x,z,r:s*.66});}function nidx(n){return Math.floor(rand()*n);}
-function tree(x,z){const g=group(x,0,z);let h=rr(2.6,5.6);cyl(trunk,0,h*.39,0,.16,h*.78,.16,g);for(let i=0;i<3;i++){let o=mesh(new T.ConeGeometry(1,1,7),i%2?leaf:leaf2,0,h*.45+i*h*.19,0,h*.32-i*.2,h*.45,h*.32-i*.2,g);o.rotation.y=rr(0,6);}obstacles.push({x,z,r:.45});}
-for(let i=0;i<88;i++){let x=i%2?rr(-49,-39):rr(39,49),z=rr(-52,52);rock(x,z,rr(.45,2.4));if(i%3===0)tree(x,z+1);}
-for(let i=0;i<32;i++){let x=i%2?rr(-13,-9):rr(9,13),z=rr(-50,50);if(Math.abs(z+16)>6)rock(x,z,rr(.35,1.3));}
-const crystal=mat(0x55bbcb,.3,.2,0x238fba,.65);for(let i=0;i<35;i++){let x=i%2?rr(-45,-39):rr(37,44),z=rr(-50,50);let o=mesh(new T.OctahedronGeometry(1),crystal,x,rr(.25,.8),z,.25,rr(.55,1.4),.28);o.rotation.z=rr(-.5,.5);}
+const crystal=mat(0x55bbcb,.3,.2,0x238fba,.65);
 // Space capsule on landing pad.
 const capsule=group(-25,0,33);cyl(dark,0,.08,0,4.3,.16,4.3,capsule);cyl(shell,0,1.8,0,1.65,3,1.65,capsule);sphere(shell,0,3.15,0,1.65,1.0,1.65,capsule);sphere(black,0,2.7,-1.16,1.05,.72,.55,capsule);for(let i=0;i<3;i++){let a=i*2.094;box(dark,Math.sin(a)*1.8,.6,Math.cos(a)*1.8,.42,1.1,.42,capsule);cyl(cyan,Math.sin(a)*2.1,.38,Math.cos(a)*2.1,.25,.13,.25,capsule);}box(shell,0,.13,-2.4,1.5,.3,2.3,capsule);const door=box(dark,0,1.2,-1.57,1.02,1.6,.18,capsule);
 // Replikator: glass chamber, levitating energy crystal, lit pad.
@@ -36,7 +31,13 @@ const station=group(-25,0,-21);box(dark,0,.12,0,12,.24,10,station);box(shell,-5.
 for(const x of [-11,12]){cyl(dark,x,.1,-16,2.4,.2,2.4);cyl(shell,x,.22,-16,1.7,.08,1.7);const o=mesh(new T.TorusGeometry(1.85,.06,8,50),cyan,x,.25,-16);o.rotation.x=Math.PI/2;}
 const tower=group(28,0,-16);cyl(dark,0,.2,0,4.2,.4,4.2,tower);cyl(shell,0,3,0,1.8,5.5,1.8,tower);cyl(dark,0,5.8,0,2.25,.4,2.25,tower);for(let i=0;i<4;i++){const a=i*Math.PI/2;box(dark,Math.sin(a)*1.9,3,Math.cos(a)*1.9,.45,5.5,.45,tower);box(cyan,Math.sin(a)*2.12,3,Math.cos(a)*2.12,.12,3,.12,tower);}const energy=mesh(new T.OctahedronGeometry(.8),amber,0,6.8,0,1,1.45,1,tower);const beamM=new T.MeshBasicMaterial({color:0x7bfaff,transparent:true,opacity:.28,depthWrite:false});const beam=cyl(beamM,0,30,0,.55,48,.55,tower);beam.visible=false;const chest=group(31,0,19);box(dark,0,.55,0,2,1.1,1.5,chest);box(amber,0,1.1,0,1.7,.12,1.25,chest);box(cyan,0,.65,.77,.3,.25,.06,chest);
 // Waterfall behind western ridge (animated strips).
-const fallGroup=group(-49,0,-40);box(rockMats[2],0,6,0,8,12,5,fallGroup);const fallMat=new T.MeshBasicMaterial({color:0xb9f9ff,transparent:true,opacity:.52,depthWrite:false});const fall=[];for(let i=0;i<11;i++){let o=box(fallMat,-2.3+i*.42,rr(2,10),2.65,.24,rr(1,4),.08,fallGroup);fall.push(o);}
+const fallGroup=group(-49,0,-40);box(rockMats[2],0,5.3,0,8,10.6,5,fallGroup);
+for(let i=0;i<9;i++)mesh(rockG,rockMats[i%4],-3+i*.75,7,0,1.45,4.6+Math.sin(i)*.45,2.81,fallGroup);const fallMat=new T.MeshBasicMaterial({color:0xb9f9ff,transparent:true,opacity:.52,depthWrite:false});const fall=[];
+for(let i=0;i<19;i++){
+ const x=-2.3+i*.25;
+ box(fallMat,x,5.45,2.67,.27,10.9,.13,fallGroup);
+ const o=box(fallMat,x,rr(2,10),2.81,rr(.08,.2),rr(.7,3),.08,fallGroup);fall.push(o)
+}
 // Articulated explorer: constraints, independent legs and arms, suit choice.
 const player=group(-25,0,24);const suitMat=mat(0x8dd1d3,.25,.5),white=mat(0xc4d3d5,.2,.65),visor=mat(0x254759,.8,.15),boot=mat(0x22343a,.3,.7);
 const body=group(0,1.07,0,player);box(suitMat,0,.27,0,.57,.67,.34,body);box(dark,0,.13,.225,.48,.54,.24,body);box(cyan,0,.19,.36,.15,.28,.028,body);box(white,0,-.12,0,.53,.18,.36,body);sphere(white,0,.78,.025,.32,.315,.275,body);let legs=[],arms=[];for(let side of [-1,1]){let l=group(side*.16,.98,0,player);box(suitMat,0,-.27,0,.24,.53,.26,l);let shin=group(0,-.53,0,l);box(white,0,-.17,0,.23,.38,.23,shin);box(boot,0,-.39,-.07,.26,.18,.4,shin);legs.push({l,shin});let ar=group(side*.36,1.61,0,player);box(suitMat,0,-.21,0,.22,.43,.24,ar);box(white,0,-.49,0,.19,.25,.19,ar);sphere(boot,0,-.65,0,.12,.13,.12,ar);arms.push(ar);}
@@ -45,7 +46,7 @@ const nova=group(-23.5,1.65,24);sphere(shell,0,0,0,.43,.36,.43,nova);sphere(blac
 // The sky and planet stay behind the terrain, even when the camera orbits.
 const skyCanvas=document.createElement('canvas');skyCanvas.width=1600;skyCanvas.height=1000;
 const skyTexture=new T.CanvasTexture(skyCanvas);skyTexture.colorSpace=T.SRGBColorSpace;
-function sky(sunset=false){
+function sky(sunset=false){dusk=sunset;
  const c=skyCanvas.getContext('2d'),g=c.createLinearGradient(0,0,0,660);
  g.addColorStop(0,sunset?'#39274d':'#103257');g.addColorStop(.4,sunset?'#ed715a':'#438aa8');g.addColorStop(.75,sunset?'#ffcd79':'#f6c59a');g.addColorStop(1,'#efe8cb');
  c.fillStyle=g;c.fillRect(0,0,1600,1000);
@@ -62,9 +63,15 @@ scene.fog.density=.013;
 const violet=mat(0x875ad6,.4,.3,0x7937db,1.3),rose=mat(0xff654b,.24,.25,0xfe4427,1.5);
 const arch=group(-27,0,-41);
 for(let i=0;i<11;i++){let a=i*Math.PI/10;let r=mesh(rockG,rockMats[i%3],6*Math.cos(a),6*Math.sin(a),0,2.2,2.5,4,arch);r.rotation.z=a;}
-for(let side of [-1,1])for(let i=0;i<6;i++){let r=mesh(new T.OctahedronGeometry(1),i%2?violet:crystal,side*rr(3.1,5),1,rr(.1,5),.55,rr(1.5,3.8),.6,arch);r.rotation.z=side*rr(-.5,.4)}
+const cavern=mat(0x24373c);
+box(cavern,0,2.7,-4.1,10.6,5.6,2.4,arch);
+for(let i=0;i<9;i++){
+ const x=(i-4)*1.12;
+ mesh(rockG,rockMats[i%3],x,4.7+Math.sin(i*1.65),-3.85,1.67,1.95,1.3,arch);
+ mesh(new T.OctahedronGeometry(1),i%2?crystal:violet,x,1.08,-2.98,.24,.64+Math.sin(i*3)*.51,.3,arch)
+}
 const grille=group(0,0,2,arch);for(let i=-3;i<=3;i++)box(violet,i,2,0,.07,4,.09,grille);
-const eastRep=rep.clone();eastRep.position.set(17,0,4);scene.add(eastRep);
+const eastRep=rep.clone(),eastGem=eastRep.children[rep.children.indexOf(repCore)];eastRep.position.set(17,0,4);scene.add(eastRep);
 const foundry=group(21,0,36);box(dark,0,.1,0,13,.2,9,foundry);
 for(let s of [-1,1]){box(shell,5*s,3,0,1.1,6,6,foundry);for(let i=0;i<4;i++)box(amber,5*s,1+i, -3.1,.8,.18,.12,foundry)}
 box(dark,0,6,0,12,1,6,foundry);const robot=group(0,0,-2,foundry);
@@ -72,10 +79,10 @@ box(dark,0,2,0,1.8,1.9,1,robot);sphere(shell,0,3.36,0,1,.75,.7,robot);
 const eye=box(rose,0,3.34,-.65,1.2,.23,.15,robot);
 for(let s of [-1,1]){box(shell,s*.59,.7,0,.58,1.4,.75,robot);sphere(dark,s*1.35,2.6,0,.54,.52,.52,robot);box(shell,s*1.4,1.9,0,.5,1.2,.5,robot)}
 const islands=[];
-for(const [x,y,z] of [[20,0,-35],[26,4,-40],[17,7,-46],[27,10,-52]]){
+for(const [x,y,z] of [[20,0,-35],[26,4,-40],[17,7.8,-46],[27,10,-52]]){
  const q=group(x,y,z);islands.push(q);let rock=mesh(new T.ConeGeometry(4,5,8),rockMats[2],0,-2.62,0,1,1,1,q);rock.rotation.z=Math.PI;
  cyl(leaf2,0,-.12,0,4,.3,4,q);cyl(dark,0,.06,0,1.6,.15,1.6,q);mesh(new T.TorusGeometry(1.6,.07,6,28),cyan,0,.18,0,1,1,1,q).rotation.x=Math.PI/2;
- for(let i=0;i<4;i++)mesh(new T.OctahedronGeometry(1),crystal,rr(-2,2),1,-2,.45,rr(1,2),.48,q)
+ if(y>0)for(let i=0;i<4;i++)mesh(new T.OctahedronGeometry(1),crystal,rr(-2,2),1,-2,.45,rr(1,2),.48,q)
 }
 const core=group(16,0,-5);
 cyl(dark,0,.17,0,3,.34,3,core);const rings=[];
@@ -93,7 +100,13 @@ function medal(){
 const star=mesh(medal(),amber,0,.65,0,1,1,1,nova);
 const lid=chest.children[1];
 const shield=sphere(new T.MeshBasicMaterial({color:0x68ffff,transparent:true,opacity:.18,depthWrite:false}),0,1.15,0,1.15,1.48,1.15,player);shield.visible=false;
-const shadow=cyl(new T.MeshBasicMaterial({color:0x0c2930,transparent:true,opacity:.42}),0,.05,0,.58,.025,.4);
+const blob=document.createElement('canvas');blob.width=blob.height=128;
+const bc=blob.getContext('2d'),bg=bc.createRadialGradient(64,64,5,64,64,64);
+bg.addColorStop(0,'#071b21be');bg.addColorStop(.47,'#071b216f');bg.addColorStop(1,'#071b2100');
+bc.fillStyle=bg;bc.fillRect(0,0,128,128);
+const shadow=mesh(new T.PlaneGeometry(1.72,1.42),new T.MeshBasicMaterial({map:new T.CanvasTexture(blob),transparent:true,depthWrite:false,color:renderer.fallback?0x233434:0xffffff,opacity:renderer.fallback?.38:.93}),0,.05,0);
+shadow.rotation.x=-Math.PI*.5;
+if(renderer.fallback)shadow.geometry=new T.CircleGeometry(.65,10);
 const routeMarkers=[];
 for(const [id,[x,z]] of Object.entries(locations)){
  if(id==='home')continue;
@@ -150,7 +163,7 @@ const trail=group(0,0,0,ship);for(let s of [-1,1])sphere(cyan,s*2.15,1,4.9,.37,.
 const bits=[];for(let i=0;i<25;i++){let bit=mesh(rockG,rockMats[i%4],rr(-25,25),rr(-3,4),rr(-52,50),rr(.2,.8),.5,.55,runway);bit.userData.origin=bit.position.clone();bits.push(bit)}
 // Floor markings, shadows and low vegetation. Batch the smaller plants in GPU mode.
 const shade=new T.MeshBasicMaterial({color:0x142932,transparent:true,opacity:.26,depthWrite:false});
-for(const [x,z,r] of [[-25,8,2.4],[17,4,2.4],[-25,33,4.4],[28,-16,4.7],[16,-5,3.2],[21,34,2], [31,19,1.35]]){
+if(renderer.fallback)for(const [x,z,r] of [[-25,8,2.4],[17,4,2.4],[-25,33,4.4],[28,-16,4.7],[16,-5,3.2],[21,34,2], [31,19,1.35]]){
  cyl(shade,x+.43,.043,z+.3,r*1.14,.005,r)
 }
 for(const side of [-1,1]){
@@ -168,21 +181,51 @@ for(const side of [-1,1]){
  for(const offset of [0,.16])box(dark,side*.16,-.19+offset,.01,.25,.06,.24,legs[side===1?0:1].shin);
  box(white,side*.166,.34,.18,.198,.064,.043,body);
 }
-if(!renderer.fallback){
- const blade=new T.ConeGeometry(.13,1,4);
- const plants=new T.InstancedMesh(blade,mat(0xffffff),1500),dummy=new T.Object3D();
- scene.add(plants);
- for(let i=0;i<300;i++){
-   const x=i%2?rr(-43,-29):rr(-21,-10),z=rr(-50,48),h=rr(.22,.74);
-   for(let j=0;j<5;j++){
-     let a=j*1.257,k=i*5+j;
-     dummy.position.set(x+Math.sin(a)*.23,h*.3,z+Math.cos(a)*.23);
-     dummy.rotation.set(0,a,rr(.22,.89),'YXZ');dummy.scale.set(1,h,1);dummy.updateMatrix();
-     plants.setMatrixAt(k,dummy.matrix);
-     plants.setColorAt(k,new T.Color(j===0&&i%3===0?0xffbe6e:[0x265d54,0x487761,0x70a985,0x3e7359,0x78a565][j]));
-   }
+// Sealed window panels, reinforcement ribs and the rooftop radio array.
+const windowM=mat(0x23596a,.36,.19,0x184758,.22);
+for(const side of [-1,1]){
+ const xx=side*3.79;
+ box(dark,xx,2.85,5.08,3.8,1.58,.12,station);
+ box(windowM,xx,2.86,5.152,3.48,1.28,.06,station);
+ for(const offset of [-.85,.85])box(shell,xx+offset,2.86,5.21,.085,1.4,.11,station);
+ box(dark,xx,.48,5.08,4.4,.68,.12,station);
+ box(dark,side*5.79,2.69,5.14,.42,4.8,.26,station);
+ for(let i=0;i<4;i++){
+  const z=-3.74+i*2.5;
+  box(dark,side*6.02,2.63,z,.1,1.52,2.3,station);
+  box(windowM,side*6.09,2.63,z,.06,1.23,2,station)
+ }
+ for(let i=0;i<3;i++)box(dark,side*3,5.37,-2+i*1.32,3.55,.18,.98,station);
+ for(const dz of [-1.4,1.4])cyl(shell,side*1.66,1.8,dz,.085,2.42,.085,tower)
+}
+box(dark,0,4.13,5.28,3.65,.18,.67,station);
+box(cyan,0,4.06,5.42,2.7,.063,.17,station);
+cyl(dark,-4.6,6.8,-1,.081,3,.081,station);
+sphere(amber,-4.6,8.35,-1,.102,.102,.102,station);
+for(let i=0;i<3;i++)box(shell,-4.6,7.88-i*.34,-1,1.3+i*.3,.06,.12,station);
+for(const island of islands.slice(1)){
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6;
+  mesh(rockG,rockMats[i%4],Math.cos(a)*2.87,-.85,Math.sin(a)*2.87,1.26,.9+rr(0,1.38),1.25,island)
  }
 }
+for(const p of [rep,eastRep]){
+ for(const y of [.57,2.88])cyl(dark,0,y,0,1.6,.135,1.6,p);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  const band=box(i%2?shell:amber,Math.cos(a)*1.48,3.04,Math.sin(a)*1.48,.26,.16,.29,p);
+  band.rotation.y=-a
+ }
+}
+
+const horizon=landscape({renderer,scene,sun,mesh,box,cyl,rockMats,trunk,leaf,crystal,violet,waterM});
+if(!renderer.fallback){
+ for(const prop of [station,arch,foundry,chest,tower,rep,eastRep,core,fallGroup,...islands]){
+  prop.traverse(o=>{if(o.isMesh&&!o.material.transparent){o.castShadow=o!==labDoor&&o.parent!==grille;o.receiveShadow=true}})
+ }
+ for(const o of [body,...legs.map(q=>q.l),capsule,nova])o.traverse(m=>{if(m.isMesh)m.receiveShadow=true});
+}
+
 const seeds=group(0,0,0);
 for(let i=0;i<95;i++){
  const a=i*2.4,r=rr(1.6,14);
@@ -190,7 +233,6 @@ for(let i=0;i<95;i++){
  spark.userData.start=spark.position.y
 }
 seeds.visible=false;
-
 function scenery(dt){
  seeds.visible=mode==='cinema'||mode==='play'&&state.finished;
  if(seeds.visible){
@@ -202,13 +244,12 @@ function scenery(dt){
  beam.visible=!!state.tower;robot.rotation.y=Math.sin(time*1.15)*.64;robot.position.y=state.bot?-2:Math.sin(time*2)*.1;
  rings[1].rotation.y=time*.8;rings[2].rotation.x=time*1.1;seedCore.rotation.y=time;
  for(let i=0;i<3;i++)core.children[5+i].visible=i<count(state);
- eastRep.children.at(-3).rotation.y=time;
- for(let i=1;i<4;i++)islands[i].position.y=[0,4,7,10][i]+Math.sin(time+i)*.22;
- const target=navigation(state,player.position,requested);
- for(const {id,m} of routeMarkers){m.visible=mode==='play'&&!flight&&!state[id]&&(!guideActive||target?.id===id);m.position.y=2.8+.16*Math.sin(time*2);m.rotation.y=time;m.material=id===target?.id?amber:cyan}
- shadow.position.set(player.position.x,.055,player.position.z);shadow.visible=mode==='play'&&!flight;
+ eastGem.rotation.y=time;eastGem.position.y=repCore.position.y;
+ for(let i=1;i<4;i++)islands[i].position.y=[0,4,7.8,10][i]+Math.sin(time+i)*.22;
+ const target=mode==='play'&&!flight?navigation(state,player.position,requested):null;
+ for(const {id,m} of routeMarkers){m.visible=mode==='play'&&!flight&&Math.hypot(player.position.x-m.position.x,player.position.z-m.position.z)>2.35&&!state[id]&&(!guideActive||target?.id===id);m.position.y=2.8+.16*Math.sin(time*2);m.rotation.y=time;m.material=id===target?.id?amber:cyan}
+ shadow.position.set(player.position.x,floorAt(player.position.x,player.position.z,renderer.fallback)+.037,player.position.z);shadow.visible=mode==='play'&&!flight;
 }
-
 const suits={cyan:0x50c7df,orange:0xef8242,violet:0xa588eb};
 const SAVE='nexus-expedition-1';let state,mode='menu',quiz=null,near=null,yaw=0,pitch=.32,walk=0,velY=0,flight=null,cinema=null,toastTimer,opOrder=[],soundOn=false;let requested=null,guideActive=false,novaPlayCount=0,novaQuizCount=0,novaLastTarget=null,novaTimer=null,novaUtterance=null;const keys=new Set();let joy={x:0,y:0},viewDrag=null;
 function fresh(){return {name:'Explorer',suit:'cyan',avatar:'a',profile:freshProfile(),owned:{},unlocked:false,lab:false,secret:false,finished:false,x:-25,z:24};}state=fresh();const stored=()=>{try{let s=JSON.parse(localStorage.getItem(SAVE));return s?.profile&&s?.owned?s:null;}catch{return null;}};function save(){try{if(!flight&&!trip&&mode!=='race'&&mode!=='cinema'){state.x=player.position.x;state.z=player.position.z;}localStorage.setItem(SAVE,JSON.stringify(state));}catch{}}if(stored())$('continueBtn').hidden=false;
@@ -285,7 +326,6 @@ function celebrate(id){
  const place=dialog.querySelector('h2');
  place.after(badge);dialog.scrollTop=0;successSound();speakNova(text,true)
 }
-
 function nextOp(){if(!opOrder.length){opOrder=[...OPS];for(let i=3;i>0;i--){let j=Math.floor(Math.random()*(i+1));[opOrder[i],opOrder[j]]=[opOrder[j],opOrder[i]];}}return opOrder.pop();}
 function beginQuiz(title,desc,done,cancel=openRep){quiz={title,desc,done,cancel,count:state.partial?.[title]||0,tries:0};newQuestion();}
 function newQuestion(){const op=nextOp();quiz.q=generate(op,state.profile[op].level);quiz.tries=0;quiz.since=performance.now();quiz.message='';quiz.disabled=[];renderQuiz();}
@@ -294,14 +334,13 @@ function answer(i){if(!quiz||mode!=='quiz'||quiz.disabled.includes(i))return;let
 function interact(){if(mode==='play'&&!flight&&near)near.action();}
 $('interact').onclick=interact;$('action').onclick=interact;
 function launch(dir){if(!state.owned.jet)return toast('Ein Jetpack ist erforderlich.');if(flight)return;flight={t:0,from:player.position.clone(),to:new T.Vector3(dir===1?13:-12,0,-16)};yaw=dir===1?-Math.PI/2:Math.PI/2;player.rotation.y=dir===1?-Math.PI/2:Math.PI/2;flames.visible=true;toast('Jetpack aktiviert!');}
-function jump(){if(mode==='play'&&player.position.y<=.01&&!flight)velY=5.1;}$('jump').onclick=jump;
+function jump(){if(mode==='play'&&player.position.y<=floorAt(player.position.x,player.position.z,renderer.fallback)+.01&&!flight)velY=5.1;}$('jump').onclick=jump;
 window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&mode==='play')e.preventDefault();if(mode==='help'&&!e.repeat&&['KeyH','KeyM','Escape'].includes(e.code)){e.preventDefault();play();return;}if(mode==='play'){keys.add(e.code);if(!e.repeat&&['KeyH','KeyM'].includes(e.code)){e.preventDefault();openHelp();return;}if(!e.repeat&&e.code==='KeyN'){e.preventDefault();talkNova();return;}if(!e.repeat&&e.code==='KeyE')interact();if(!e.repeat&&e.code==='Space')jump();if(!e.repeat&&e.code==='Escape')$('pause').click();}});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();joy={x:0,y:0};});
 const joyEl=$('joystick');function updateJoy(e){let r=joyEl.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,range=r.width*.34,d=Math.hypot(x,y);if(d>range){x*=range/d;y*=range/d;}joy={x:x/range,y:y/range};$('stick').style.transform=`translate(${x}px,${y}px)`;}joyEl.onpointerdown=e=>{joyEl.setPointerCapture(e.pointerId);updateJoy(e);};joyEl.onpointermove=e=>{if(joyEl.hasPointerCapture(e.pointerId))updateJoy(e);};function stopJoy(){joy={x:0,y:0};$('stick').style.transform='';}joyEl.onpointerup=joyEl.onpointercancel=stopJoy;
 const novaPicker=new T.Raycaster(),novaPointer=new T.Vector2(),novaScreen=new T.Vector3();
 function isNovaTap(x,y){const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return false;camera.updateMatrixWorld(true);nova.updateMatrixWorld(true);novaPointer.set((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1);novaPicker.setFromCamera(novaPointer,camera);if(novaPicker.intersectObject(nova,true).length)return true; novaScreen.copy(nova.position).project(camera);if(novaScreen.z<-1||novaScreen.z>1||Math.abs(novaScreen.x)>1||Math.abs(novaScreen.y)>1)return false;return Math.hypot(x-(r.left+(novaScreen.x+1)*r.width/2),y-(r.top+(1-novaScreen.y)*r.height/2))<(matchMedia('(pointer:coarse)').matches?38:24);}
 canvas.onpointerdown=e=>{if(mode!=='play')return;canvas.setPointerCapture(e.pointerId);viewDrag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};};canvas.onpointermove=e=>{if(viewDrag?.id===e.pointerId){if(Math.hypot(e.clientX-viewDrag.startX,e.clientY-viewDrag.startY)>8)viewDrag.moved=true;if(viewDrag.moved){yaw-= (e.clientX-viewDrag.x)*.006;pitch=clamp(pitch+(e.clientY-viewDrag.y)*.003,.12,.65);}viewDrag.x=e.clientX;viewDrag.y=e.clientY;}};canvas.onpointerup=e=>{if(viewDrag?.id===e.pointerId&&!viewDrag.moved&&Math.hypot(e.clientX-viewDrag.startX,e.clientY-viewDrag.startY)<=8&&mode==='play'&&!flight&&isNovaTap(e.clientX,e.clientY))talkNova();viewDrag=null;};canvas.onpointercancel=()=>viewDrag=null;
 const clock=new T.Clock(),camTarget=new T.Vector3(),desired=new T.Vector3(),look=new T.Vector3(),tmp=new T.Vector3();camera.position.set(-25,7,43);let autosave=0;
-function canMove(x,z){if(z<-53||z>53)return false;if(!(x>=-48.5&&x<=-8.8||x>=9.8&&x<=49))return false;if(blocked(x,z)||obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.32))return false;const sx=x+25,sz=z+21;if(Math.abs(sx)<6.1&&Math.abs(sz)<5.2){if(!state.lab)return false;if(Math.abs(sx)>5.2||sz<-4.1||(sz>4.1&&Math.abs(sx)>1.25))return false;}return true;}
 const items=Object.fromEntries(Object.entries(gear).map(([k,[name,icon,desc]])=>[k,{name,icon,desc}]));
 const points=Object.entries(locations).map(([id,[x,z,name]])=>({id,x,z,r:id==='tower'?4.8:3.35,label:({launch:'Jetpack starten',return:'Zurückfliegen',rep:'Replikator öffnen',east:'Replikator öffnen',core:'NEXUS-Kern aktivieren',islands:'Inselflug starten'})[id]||name,action:()=>mission.use(id)}));
 // Short in-world actions. The player chooses a tool before each shot.
@@ -327,7 +366,8 @@ function animate(id,item,done){
  const target={lab:[-25,1.65,-15.86],cave:[-27,1.5,-38.7],bot:[21,2.4,33],tower:[28,1.65,-13.95],secret:[31,1.05,19.86],core:[16,3.8,-5],islands:[20,1,-35]}[id];
  const at=new T.Vector3(...target);
  useShot={id,item,done,at,sign,t:0,origin:player.position.clone(),facing:player.rotation.y};
- player.position.set(x-.72*sign,0,at.z+sign*(item==='blade'?2.15:3.1));player.rotation.y=sign===1?0:Math.PI;
+ player.position.set(x-.72*sign,0,at.z+sign*(item==='blade'?2.15:3.1));
+ safePlace(player.position,state);player.position.y=floorAt(player.position.x,player.position.z,renderer.fallback);player.rotation.y=sign===1?0:Math.PI;
  nova.position.set(x+sign*(camera.aspect<.7?1.27:2.05),item==='star'?1.56:2.15,at.z+sign*1.55);
  nova.rotation.y=item==='nova'?Math.atan2(nova.position.x-at.x,nova.position.z-at.z):sign===1?Math.PI:0;
  tool.visible=true;for(const m of tool.children)m.visible=false;
@@ -405,7 +445,6 @@ function highlight(){
  }
 }
 function detour(){state.bonusRoute=true;requested=null;guideActive=true;play();toast('Folge dem Pfeil zu NOVAs Stern. Über die Karte kannst du den Abstecher beenden.')}
-
 const mission=expedition({celebrate,animate,detour,replay:showRunIntro,$,panel,play,save,toast,beginQuiz,launch,travel,finish,fx:sfx,goMap:k=>{play();openHelp(k)},sceneUpdate:applyState,get:()=>({state,pos:player.position}),end:showEnd});
 function openRep(){mission.equipment()}
 function updateObjective(){
@@ -572,7 +611,7 @@ function begin(resume=false){
  const prev=resume?stored():null;
  hideUI();$('cover').hidden=true;state=prev||fresh();if(state.muted)soundOn=false;requested=null;mission.leaveCave();near=null;shield.visible=false;guideActive=true;flight=null;velY=0;opOrder=[];novaPlayCount=novaQuizCount=0;novaLastTarget=null;
  {state.name=$('playerName').value.trim()||'Explorer';state.suit=$('suit').value;state.avatar=$('avatar').value;state.hair=$('hair').value;state.skin=$('skin').value}
- player.position.set(state.x,0,state.z);nova.position.set(state.x+1.5,1.65,state.z);yaw=0;pitch=.32;applyState();save();if(!soundOn&&!state.muted)toggleSound();else track('music');$('sound').textContent=soundOn?'♫':'♩';$('sound').setAttribute('aria-pressed',String(soundOn));
+ player.position.set(state.x,0,state.z);nova.position.set(state.x+1.5,1.65,state.z);safePlace(player.position,state);player.position.y=floorAt(player.position.x,player.position.z,renderer.fallback);yaw=0;pitch=.32;applyState();save();if(!soundOn&&!state.muted)toggleSound();else track('music');$('sound').textContent=soundOn?'♫':'♩';$('sound').setAttribute('aria-pressed',String(soundOn));
  if(state.pending){
    if(earnFlight(state,state.pending)){delete state.pending;save();return showRunIntro()}
    if(state.pending==='Landekapsel')state.unlocked=true;
@@ -584,7 +623,6 @@ function begin(resume=false){
 }
 $('startBtn').onclick=()=>{if(stored()&&!confirm('Eine neue Expedition ersetzt deinen Spielstand der Vollversion. Neu beginnen?'))return;begin()};$('continueBtn').onclick=()=>begin(true);
 $('pause').onclick=()=>{if(flight)return;save();panel('<h2>Pause</h2><p>Bewege dich mit WASD oder dem Joystick. Ziehe über die Landschaft, um die Kamera zu drehen. E oder ◎ aktiviert Objekte.</p><button class="primary" id="resume">Weiterspielen →</button><button id="home">Zum Startbildschirm</button>','pause');$('resume').onclick=play;$('home').onclick=homeScreen};
-
 function openHelp(item){if(mode!=='play')return;if(flight){toast('Du bist gerade im Flug. Die Karte ist nach der Landung wieder verfügbar.');return;}if(typeof item==='string'&&gear[item])requested=item;
 const nav=navigation(state,player.position,requested);
 panel(`<div class="help-heading"><div><div class="eyebrow">NEXUS / NAVIGATION</div><h2>Übersichtskarte</h2></div><button id="closeHelp" class="map-close" aria-label="Karte schließen">×</button></div><div class="map-layout"><div><canvas id="largeMap" width="800" height="860" aria-label="Karte der gesamten Spielwelt. ${nav?'Nächstes Ziel: '+nav.name+'. ':''}Die Schlucht liegt zwischen West- und Ostufer. Die Jetpack-Plattformen sind am nördlichen Abschnitt markiert."></canvas><div class="map-legend"><span><i class="legend-player">▲</i> Du</span><span><i class="legend-target">●</i> Ziel</span><span><i class="legend-flight">┄</i> Flugstrecke</span></div></div><div class="map-instruction"><div class="eyebrow">DEIN NÄCHSTES ZIEL</div><h3>${nav?nav.name:'Mission abgeschlossen'}</h3><p>${nav?nav.hint:'Du kannst die Welt weiterhin frei erkunden.'}</p>${nav?.via?'<p class="map-via">Zwischenziel: ${nav?.next?.name}</p>':''}<p class="map-note">Die Karte ist nach Norden ausgerichtet. Die weiße Spitze zeigt deine Blickrichtung. Folge der gelben Linie.</p><div class="bonus">★ ${state.secret?'Stern gefunden · 3 Treffer mit vollem Schild':'Geheimversteck · freiwillig'}${state.secret?'':'<p>Scanne die Kiste nordöstlich des Wächters. NOVAs Stern schützt dich bei der Flucht vor einem weiteren Treffer.</p>'}${state.secret||state.finished?'':'<button id="bonusNav">'+(state.bonusRoute?'Zurück zur Hauptmission':'Weg zum Stern anzeigen')+'</button>'}</div></div></div>${nav?`<button id="guideToggle" class="primary">${guideActive?'Wegweiser ausschalten':'Wegweiser einschalten'} <span>${guideActive?'×':'↑'}</span></button>`:''}<button id="backHelp" class="secondary">Zurück zum Spiel</button>`,'help');drawExpeditionMap($('largeMap'),player.position,yaw,nav,state);$('closeHelp').onclick=$('backHelp').onclick=play;if($('bonusNav'))$('bonusNav').onclick=()=>{if(!state.bonusRoute)return detour();state.bonusRoute=false;requested=null;guideActive=true;play()};if(nav)$('guideToggle').onclick=()=>{guideActive=!guideActive;play();toast(guideActive?'Wegweiser aktiviert. Er zeigt das nächste Ziel.':'Wegweiser ausgeschaltet.');};}
@@ -596,11 +634,13 @@ function talkNova(inQuiz=false){if(inQuiz){if(mode!=='quiz')return;const advice=
 $('novaTalk').onclick=()=>talkNova();$('novaClose').onclick=closeNova;$('novaMap').onclick=openHelp;
 function updateGuide(){const g=$('guide');if(!g)return;const nav=guideActive&&mode==='play'&&!flight?navigation(state,player.position,requested):null;g.hidden=!nav;if(!nav)return;const dx=nav.next.x-player.position.x,dz=nav.next.z-player.position.z,dist=nav.distance;$('guideArrow').style.transform=`rotate(${Math.atan2(dx,-dz)+yaw}rad)`;$('guideName').textContent=nav.next.name;$('guideDistance').textContent=near?.id===nav.id?'Du bist am Ziel · Aktion drücken':`${Math.round(dist)} m · Richtung des Pfeils`;}
 let time=0;function frame(){requestAnimationFrame(frame);const elapsed=clock.getDelta();let dt=Math.min(.09,elapsed);if(mode==='menu'||document.hidden)return;time+=dt;waterM.uniforms.time.value=time;repCore.rotation.y+=dt;repCore.position.y=1.75+Math.sin(time*2)*.13;holo.rotation.y+=dt*.7;energy.rotation.y+=dt;energy.position.y=6.8+Math.sin(time*1.6)*.18;for(let o of fall){o.position.y-=dt*4;if(o.position.y<.5)o.position.y=11;}
-scenery(dt);let moving=false;if(mode==='play'){if(flight){flight.t+=dt/2.5;const t=clamp(flight.t,0,1),s=t*t*(3-2*t);player.position.lerpVectors(flight.from,flight.to,s);player.position.y=Math.sin(t*Math.PI)*4.8;flames.visible=true;if(t>=1){flight=null;flames.visible=false;player.position.y=0;updateObjective();save();}}else{let x=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,z=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y;let len=Math.hypot(x,z);if(len>.08){if(len>1){x/=len;z/=len;}let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=keys.has('ShiftLeft')?8.6:5.8;let px=player.position.x,pz=player.position.z;if(canMove(px+dx*dt*speed,pz))player.position.x+=dx*dt*speed;if(canMove(player.position.x,pz+dz*dt*speed))player.position.z+=dz*dt*speed;let angle=Math.atan2(-dx,-dz);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*12);moving=true;}if(player.position.y>0||velY>0){velY-=dt*12;player.position.y=Math.max(0,player.position.y+velY*dt);if(player.position.y===0)velY=0;}}
+scenery(dt);let moving=false;if(mode==='play'){if(flight){flight.t+=dt/2.5;const t=clamp(flight.t,0,1),s=t*t*(3-2*t);player.position.lerpVectors(flight.from,flight.to,s);player.position.y=Math.sin(t*Math.PI)*4.8;flames.visible=true;if(t>=1){flight=null;flames.visible=false;player.position.y=0;updateObjective();save();}}else{let x=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,z=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y;let len=Math.hypot(x,z);if(len>.08){if(len>1){x/=len;z/=len;}let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=keys.has('ShiftLeft')?8.6:5.8;moving=moveBody(player.position,dx*dt*speed,dz*dt*speed,state);let angle=Math.atan2(-dx,-dz);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*12);}
+const floor=floorAt(player.position.x,player.position.z,renderer.fallback);
+velY-=dt*12;player.position.y=Math.max(floor,player.position.y+velY*dt);
+if(player.position.y===floor)velY=0;}
 near=null;for(let p of points){if(Math.hypot(player.position.x-p.x,player.position.z-p.z)<p.r){near=p;break;}}highlight();$('interact').hidden=!near||!!flight;if(near){let label=near.id==='secret'?(state.secret?'Stern ansehen':'★ Geheimversteck · Bonus'):mission.options(near.id).length?locations[near.id][2]+' · Item wählen':near.label;$('interact').textContent=label+(matchMedia('(pointer:coarse)').matches?'':' · E');}drawMap();updateGuide();autosave+=dt;if(autosave>5&&!flight){save();autosave=0;}}
 walk+=dt*(moving?10.6:2);for(let i=0;i<2;i++){let s=i===0?1:-1;legs[i].l.rotation.x=T.MathUtils.lerp(legs[i].l.rotation.x,moving?s*Math.sin(walk)*.55:0,dt*11);legs[i].shin.rotation.x=T.MathUtils.lerp(legs[i].shin.rotation.x,moving?Math.max(0,-s*Math.sin(walk))*.58:0,dt*11);arms[i].rotation.x=T.MathUtils.lerp(arms[i].rotation.x,moving?-s*Math.sin(walk)*.45:0,dt*11);}body.position.y=1.07+(moving?Math.abs(Math.sin(walk))*.045:Math.sin(time*2)*.012);
 if(nova.visible&&mode!=='cinema'&&mode!=='tool'){const gap=camera.aspect<.61?1.03:1.45;tmp.set(player.position.x+gap*Math.cos(yaw)-.25*Math.sin(yaw),player.position.y+1.72+Math.sin(time*3)*.14,player.position.z-gap*Math.sin(yaw)-.25*Math.cos(yaw));nova.position.lerp(tmp,Math.min(1,dt*7));const face=Math.atan2(nova.position.x-camera.position.x,nova.position.z-camera.position.z);nova.rotation.y+=Math.atan2(Math.sin(face-nova.rotation.y),Math.cos(face-nova.rotation.y))*Math.min(1,dt*8);}
-
 if(mode==='menu'){return}
 else if(mode==='tool')toolFrame(dt);
 else if(mode==='intro'){
@@ -616,13 +656,22 @@ else if(mode==='soar'&&trip){
 else{const inside=player.position.z<-16&&player.position.z>-26&&Math.abs(player.position.x+25)<5.5;
 station.children[4].visible=!inside;
 let d=inside?2.45:6.7;
-if(!inside&&mode==='play'&&!flight){
- for(let u=1.6;u<d;u+=.34){
+if(mode==='play'&&!flight){
+ for(let u=.2;u<d;u+=.17){
    const x=player.position.x+Math.sin(yaw)*u,z=player.position.z+Math.cos(yaw)*u;
-   if(blocked(x,z)||Math.abs(x+25)<6.2&&Math.abs(z+21)<5.35){d=Math.max(1.5,u-.42);break}
+   if(cameraHit(x,z,1.5+u*.20,state)){d=Math.max(.31,u-.26);break}
  }
 }
-desired.set(player.position.x+Math.sin(yaw)*d,player.position.y+(inside?2.25:2.22+pitch*3.1),player.position.z+Math.cos(yaw)*d);look.set(player.position.x-Math.sin(yaw)*1.3,player.position.y+1.54,player.position.z-Math.cos(yaw)*1.3);camera.position.lerp(desired,Math.min(1,dt*7));camTarget.lerp(look,Math.min(1,dt*9));}camera.lookAt(camTarget);
+desired.set(player.position.x+Math.sin(yaw)*d,player.position.y+(inside?2.25:2.22+pitch*3.1),player.position.z+Math.cos(yaw)*d);look.set(player.position.x-Math.sin(yaw)*1.3,player.position.y+1.54,player.position.z-Math.cos(yaw)*1.3);if(d<3.5){
+ const blend=1-d/3.5;
+ desired.y+=blend*(inside?1.39:2.05);
+ look.y-=blend*.55
+
+}
+const tight=d<2.6||cameraHit(camera.position.x,camera.position.z,camera.position.y,state)
+ ||d<6.7&&Math.hypot(camera.position.x-player.position.x,camera.position.z-player.position.z)>d;
+camera.position.lerp(desired,tight?1:Math.min(1,dt*7));
+camTarget.lerp(look,tight?1:Math.min(1,dt*9));}camera.lookAt(camTarget);horizon(camera,dusk);
 if(['play','tool','race','soar','intro','cinema'].includes(mode)||!$('dialog').hidden&&mode==='quiz'&&time%0.35<dt||mode==='end'&&time%1<dt)renderer.render(scene,camera);}
 // Display the actual expedition model in a small, independent studio.
 function initStudio(){
@@ -670,5 +719,4 @@ function fillStudio(s){
  }
  refreshStudio()
 }
-
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);}window.addEventListener('resize',resize);resize();applyState();const refreshStudio=initStudio();fillStudio(stored());frame();

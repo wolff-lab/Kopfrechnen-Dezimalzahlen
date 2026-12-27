@@ -1,3 +1,4 @@
+import {blocked,solids} from './terrain.js?v=ridge1';
 export const gear={
  key:['Schlüssel','◇','Öffnet die Forschungsstation.'],
  blade:['Energieschwert','⚡','Durchtrennt das Gitter der Kristallhöhle.'],
@@ -9,59 +10,69 @@ export const gear={
 export const locations={
  rep:[-25,11,'Replikator West'],lab:[-25,-15,'Forschungsstation'],cave:[-27,-36,'Kristallhöhle'],
  launch:[-11,-16,'Startplattform'],return:[12,-16,'Rückflug'],east:[17,7,'Replikator Ost'],
- islands:[20,-35,'Schwebende Inseln'],bot:[21,31,'Roboteranlage'],tower:[28,-11.5,'Reaktorturm'],core:[16,-2,'NEXUS-Kern'],secret:[31,21,'Geheimversteck'],home:[-25,30,'Landekapsel']
+ islands:[20,-35,'Schwebende Inseln'],bot:[21,31,'Roboteranlage'],tower:[28,-11,'Reaktorturm'],core:[16,-1.25,'NEXUS-Kern'],secret:[31,21,'Geheimversteck'],home:[-25,30,'Landekapsel']
 };
 export const count=s=>+!!s.lab + +!!s.islands + +!!s.tower;
-// Plan paths on the same banks and around the same buildings as the movement code.
-const banks=[[-25,8,2.05],[-25,33,2.05],[-27,-41,3.8],[17,4,2.05],[16,-5,2.8],[21,35,2.4],[28,-16,3.65],[31,19,1.15]];
-export function blocked(x,z,pad=0){
- for(const [a,b,r] of banks)if((x-a)**2+(z-b)**2<(r+pad)**2)return true;
- return false
+// Flood from the destination on a half-metre grid, then remove unnecessary turns.
+const fields=new Map(),W=85,H=213;
+function sight(a,b,s,margin){
+ const x=b.x-a.x,z=b.z-a.z,n=Math.ceil(Math.hypot(x,z)*7);
+ for(let i=1;i<=n;i++)if(blocked(a.x+x*i/n,a.z+z*i/n,Math.min(margin,i*.019),s))return false;
+ return true
 }
-const graphs=new Map();
-function pathTo(id,pos){
+export function pathTo(id,pos,s){
  const [x,z,name]=locations[id],goal={x,z,name};
- const west=x<0;
- const inside=p=>west&&Math.abs(p.x+25)<6.1&&Math.abs(p.z+21)<5.2;
- if(inside(pos)){
-   const exit={x:-25,z:-14.8,name:'Ausgang der Station'};
-   return Math.abs(pos.x+25)>1.1&&pos.z<-17?[{x:-25,z:-18.5,name:'Zur Mitte der Station'},exit,goal]:[exit,goal]
- }
- function clear(a,b){
-   const dx=b.x-a.x,dz=b.z-a.z,steps=Math.ceil(Math.hypot(dx,dz)*3);
-   for(let j=1;j<=steps;j++){
-     const px=a.x+dx*j/steps,pz=a.z+dz*j/steps,pad=Math.min(.36,j*.032);
-     if(blocked(px,pz,pad)||west&&Math.abs(px+25)<6.1+pad&&Math.abs(pz+21)<5.2+pad)return false
-   }return true
- }
- if(clear(pos,goal))return [goal];
- if(!graphs.has(id)){
-   const points=[goal];
-   if(west)for(const a of [-32.5,-17.5])for(const b of [-27.5,-14.5])points.push({x:a,z:b,name:'Um die Station herum'});
-   for(const [a,b,r] of banks)if((a<0)===west)for(let k=0;k<8;k++){
-     const p={x:a+(r+1.25)*Math.sin(k*Math.PI/4),z:b+(r+1.25)*Math.cos(k*Math.PI/4),name:'Weg zum Ziel'};
-     if(!inside(p)&&!blocked(p.x,p.z,.4))points.push(p)
+ if(sight(pos,goal,s,.12))return [goal];
+ const ox=x<0?-49:9,key=id+Number(!!s.lab)+Number(!!s.cave);
+ const at=(i,j)=>j*W+i;
+ const ix=p=>Math.round((p.x-ox)*2),iz=p=>Math.round((p.z+53)*2);
+ const point=k=>({x:ox+(k%W)*.5,z:Math.floor(k/W)*.5-53,name:'Weg zum Ziel'});
+ if(!fields.has(key)){
+  const prev=new Int32Array(W*H).fill(-1),q=new Int32Array(W*H);
+  for(let k=0;k<prev.length;k++){
+   const p=point(k);if(blocked(p.x,p.z,.12,s))prev[k]=-2
+  }
+  let read=0,end=1;
+  q[0]=at(ix(goal),iz(goal));prev[q[0]]=q[0];
+  const dirs=[1,-1,W,-W,W-1,W+1,1-W,-1-W];
+  while(read<end){
+   const src=q[read++];
+   for(const step of dirs){
+    const dst=src+step;
+    if(prev[dst]!==-1||Math.abs(src%W-dst%W)>1)continue;
+    if(Math.abs(step)!==1&&Math.abs(step)!==W){
+     const u=point(src),v=point(dst);
+     if(blocked((u.x+v.x)/2,(u.z+v.z)/2,.12,s))continue
+    }
+    prev[dst]=src;q[end++]=dst
    }
-   goal.cost=0;const todo=new Set(points);
-   while(todo.size){
-     let best;for(const p of todo)if(p.cost!=null&&(!best||p.cost<best.cost))best=p;
-     if(!best)break;todo.delete(best);
-     for(const p of todo){
-       const cost=best.cost+Math.hypot(p.x-best.x,p.z-best.z);
-       if((p.cost==null||cost<p.cost)&&clear(p,best)){p.cost=cost;p.after=best}
-     }
-   }
-   graphs.set(id,points.filter(p=>p.after))
+  }
+  if(fields.size>=6)fields.delete(fields.keys().next().value);
+  fields.set(key,prev)
  }
- const options=graphs.get(id).map(p=>[p,Math.hypot(p.x-pos.x,p.z-pos.z)]).sort(([a,u],[b,v])=>a.cost+u-b.cost-v);
- let first=options.find(([p,d])=>d>.35&&clear(pos,p))?.[0];
- const route=[];while(first){route.push(first);first=first.after}
- return route.length?route:[goal]
+ const prev=fields.get(key);
+ let k=-1;
+ for(let r=0;r<=10&&k<0;r++)for(let j=-r;j<=r&&k<0;j++)for(let i=-r;i<=r;i++){
+  if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;
+  const t=at(ix(pos)+i,iz(pos)+j);
+  if(prev[t]>=0&&sight(pos,point(t),s,.005)){k=t;break}
+ }
+ if(k<0)return [goal];
+ const turns=[];
+ while(prev[k]!==k){turns.push(point(k));k=prev[k]}
+ turns.push(goal);
+ const route=[];let from=pos;
+ for(let i=0;i<turns.length;){
+  let j=i;
+  while(j+1<turns.length&&sight(from,turns[j+1],s,.075))j++;
+  from=turns[j];route.push(from);i=j+1
+ }
+ return route
 }
 export function navigation(s,pos,requested){
  const e=pos.x>0,g=s.owned;
  function dest(id,hint,item){
-   const [x,z,name]=locations[id],route=pathTo(id,pos),next=route[0];
+   const [x,z,name]=locations[id],route=pathTo(id,pos,s),next=route[0];
    return {id,name,x,z,next,hint,item,route,via:route.length>1,distance:Math.hypot(next.x-pos.x,next.z-pos.z)};
  }
  function make(item){return dest(e?'east':'rep','Stelle am Replikator '+({key:'den Schlüssel',blade:'das Energieschwert',jet:'das Jetpack',nova:'den NOVA-Scanner',shield:'den Schutzschild',cell:'eine Energiezelle'})[item]+' her. Löse dafür drei Aufgaben.',item);}
@@ -98,6 +109,12 @@ export function drawExpeditionMap(c,pos,heading,nav,s){
  const x=v=>198+v*3.65,y=v=>215+v*3.6;
  const line=(a,b,d,f,color,width=2)=>{ctx.beginPath();ctx.moveTo(x(a),y(b));ctx.lineTo(x(d),y(f));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()};
  for(let i=0;i<2;i++){let left=i?9:-50;ctx.fillStyle=i?'#244647':'#254a41';ctx.fillRect(x(left),y(-55),42*3.65,396)}
+ for(const o of solids){
+  if(o.gate&&s[o.gate])continue;
+  ctx.fillStyle=o.h>4?'#0c292bb8':'#122e32a6';
+  if(o.r){ctx.beginPath();ctx.arc(x(o.x),y(o.z),o.r*3.65,0,Math.PI*2);ctx.fill()}
+  else ctx.fillRect(x(o.x-o.w),y(o.z-o.d),7.3*o.w,7.2*o.d)
+ }
  for(let j=-50;j<=50;j+=10){line(-50,j,50,j,'#78c9be19',1);line(j,-55,j,55,'#78c9be19',1)}
  for(const a of [[-25,33,-25,-14],[-25,-14,-11,-16],[-16,-14,-16,-35],[-16,-35,-27,-36],[12,-16,20,-35],[12,-16,28,-12],[16,-16,17,7],[17,7,21,31]])line(...a,'#729897',4);
  ctx.setLineDash([4,4]);line(-11,-16,12,-16,'#7beeff');

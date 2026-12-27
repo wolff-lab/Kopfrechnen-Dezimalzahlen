@@ -1,5 +1,6 @@
 import {generate, OPS, freshProfile,updateProfile} from './decimal.js';
-import {navigation, blocked} from './atlas.js';
+import {blocked} from './terrain.js?v=ridge1';
+import {navigation, pathTo} from './atlas.js';
 import assert from 'node:assert/strict';
 for(const op of OPS) for(let level=1;level<=5;level++)for(let i=0;i<1000;i++){
  const {a,b,c,opts}=generate(op,level);
@@ -62,3 +63,42 @@ for(const secret of [true,false]){
 }
 assert(flightStatus({finished:true}).locked);
 assert.equal(flightStatus({finished:true,secret:true}).capacity,0);
+
+import {moveBody, safePlace, solids, posts, flora, crystals} from './terrain.js?v=ridge1';
+import {locations} from './atlas.js';
+for(const o of solids)assert(blocked(o.x,o.z),'Missing collision at '+JSON.stringify(o));
+for(const [x,z] of posts)assert(blocked(x,z));
+for(const prop of [...flora,...crystals])assert(blocked(prop.x,prop.z));
+for(const [x,z] of Object.values(locations))assert(!blocked(x,z,.12));
+function approach(x,z,dx,dz,flags={}){
+ const p={x,z};assert(!blocked(x,z,0,flags));
+ moveBody(p,dx,dz,flags);assert(!blocked(p.x,p.z,0,flags));return p
+}
+assert(approach(-25,24,0,-24).z>10.6);
+assert(approach(-25,-14,0,-10).z> -16);
+assert(approach(-25,-14,0,-12,{lab:true}).z< -22);
+assert(approach(-25,-14,0,-12,{lab:true}).z> -23);
+assert(approach(-27,-36,0,-7).z> -39);
+assert(approach(-27,-36,0,-7,{cave:true}).z< -41);
+assert(approach(-28.1,21,0,-8).z>18);
+assert(approach(-32.5,20,0,-7).z>17);
+assert(approach(31,22,0,-6).z>20);
+assert(approach(-11,-16,33,0).x< -8);
+let routeCount=0;
+for(const flags of [{},{lab:true,cave:true}]){
+ for(const [id,[x,z]] of Object.entries(locations)){
+  if(x>0&&flags.lab)continue;
+  for(const [a,b] of [...Object.values(locations),[-24,-22],[-32,-32],[-42,33],[-14,-35],[32,26],[28,-30],[23,7],[15,11]]){
+   if(a*x<=0)continue;
+   const player={x:a,z:b};safePlace(player,flags);routeCount++;
+   for(let i=0;i<850&&Math.hypot(player.x-x,player.z-z)>=.45;i++){
+    const pt=pathTo(id,player,flags)[0],dx=pt.x-player.x,dz=pt.z-player.z;
+    const r=Math.min(1,.21/Math.hypot(dx,dz));
+    assert(moveBody(player,dx*r,dz*r,flags),'Stuck on route to '+id+' '+JSON.stringify(player));
+    assert(!blocked(player.x,player.z,0,flags))
+   }
+   assert(Math.hypot(player.x-x,player.z-z)<.45,'Unreachable '+id)
+  }
+ }
+}
+console.log(routeCount+' paths, gates and collision checks OK');

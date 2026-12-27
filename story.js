@@ -1,4 +1,4 @@
-import {gear,count,navigation,locations} from './atlas.js?v=turbo1';
+import {gear,count,navigation,locations} from './atlas.js?v=ridge1';
 const action=(id,label)=>'<button class="primary" id="'+id+'">'+label+' <span>→</span></button>';
 // Independent activities share a checkpoint and can be retried without losing equipment.
 export function expedition(api){
