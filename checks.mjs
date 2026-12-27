@@ -27,3 +27,13 @@ function walk(id){
 walk('rep');s.owned.key=true;walk('lab');s.lab=true;walk('rep');s.owned.blade=s.owned.shield=true;walk('cave');s.cave=true;walk('rep');s.owned.jet=true;walk('launch');
 p.x=13;p.z=-16;walk('islands');s.islands=true;walk('bot');s.bot=true;walk('east');s.owned.cell=true;walk('tower');s.tower=true;walk('east');s.owned.nova=true;walk('core');s.finished=true;walk('secret');s.secret=true;assert.equal(navigation(s,p),null);
 console.log('20,000 tasks, adaptation and walking routes OK');
+const bonus={owned:{},bonusRoute:true};
+const west={x:-25,z:5},east={x:20,z:0};
+assert.equal(navigation(bonus,west).item,'jet');
+bonus.owned.jet=true;
+assert.equal(navigation(bonus,west).item,'nova');
+bonus.owned.nova=true;
+assert.equal(navigation(bonus,west).id,'launch');
+assert.equal(navigation(bonus,east).id,'secret');
+bonus.secret=true;
+assert.equal(navigation(bonus,east).id,'islands');

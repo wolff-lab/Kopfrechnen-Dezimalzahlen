@@ -1,4 +1,4 @@
-import {gear,count,navigation,locations} from './atlas.js';
+import {gear,count,navigation,locations} from './atlas.js?v=studio1';
 const action=(id,label)=>'<button class="primary" id="'+id+'">'+label+' <span>→</span></button>';
 // Independent activities share a checkpoint and can be retried without losing equipment.
 export function expedition(api){
@@ -11,8 +11,8 @@ export function expedition(api){
  function need(id){modal(gear[id][0]+' fehlt','<p>'+gear[id][2]+' Du kannst die Ausrüstung an beiden Replikatoren herstellen.</p>'+action('locate','Karte öffnen'),()=>{$('locate').onclick=()=>goMap(id)})}
  function reward(id,desc){
   const s=S();s[id]=true;if(id==='tower'){s.spent=true}save();sceneUpdate();fx(true);
-  const title={lab:'Modul des Wissens',islands:'Modul des Himmels',tower:'Modul der Energie',bot:'Wächter deaktiviert',cave:'Kristall gesichert',secret:'Geheimnis entdeckt'}[id];
-  const next=navigation(s,get().pos);panel('<div class="eyebrow">ERFOLG · '+count(s)+' / 3 MODULE</div><div class="gem">◆</div><h2>'+title+'</h2><p>'+desc+'</p>'+(next?'<p class="feedback">Weiter zu '+next.name+'</p>':'')+action('proceed','Weiter erkunden'),'reward');$('proceed').onclick=play;
+  const title={lab:'Modul des Wissens',islands:'Modul des Himmels',tower:'Modul der Energie',bot:'Wächter deaktiviert',cave:'Kristall gesichert',secret:'Goldener Stern gefunden'}[id];
+  const next=navigation(s,get().pos);panel('<div class="eyebrow">ERFOLG · '+count(s)+' / 3 MODULE</div><div class="gem">◆</div><h2>'+title+'</h2><p>'+desc+'</p>'+(next?'<p class="feedback">Weiter zu '+next.name+'</p>':'')+action('proceed','Weiter erkunden')+(id==='secret'&&s.finished?action('replay','Flucht mit Stern wiederholen'):''),'reward');$('proceed').onclick=play;if(id==='secret'&&s.finished)$('replay').onclick=api.replay;
  }
  function sequence(title,intro,code,done){
   let index=0,seen=true;
@@ -48,37 +48,66 @@ export function expedition(api){
   const s=S(),next=navigation(s,get().pos);
   panel('<div class="eyebrow">REPLIKATOR</div><h2>Ausrüstung</h2><p>Drei richtige Lösungen pro Gegenstand. Wähle frei.</p><div class="gear-grid">'+Object.entries(gear).map(([k,[name,icon,desc]])=>'<button class="item '+(next?.item===k?'priority':'')+'" data-item="'+k+'" '+(s.owned[k]?'disabled':'')+'><b>'+icon+'</b><span>'+name+(s.owned[k]?' ✓':next?.item===k?' · Tipp':'')+'<small>'+((k==='cell'&&s.spent)?'Im Turm eingebaut':desc)+'</small></span></button>').join('')+'</div><button id="closeRep" class="close">Zurück zur Spielwelt</button>','rep');
   $('closeRep').onclick=play;
-  document.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{const k=b.dataset.item;if(s.owned[k])return;beginQuiz(gear[k][0],'Aktiviere den Replikator.',()=>{s.owned[k]=true;play();toast(gear[k][0]+' erhalten!')})})
+  document.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{const k=b.dataset.item;if(s.owned[k])return;beginQuiz(gear[k][0],'Aktiviere den Replikator.',()=>{s.owned[k]=true;play();toast(gear[k][0]+' erhalten! Tippe am Einsatzort unten auf das leuchtende Symbol.')})})
  }
- function use(id){
-  const s=S(),g=s.owned;if(id==='rep'||id==='east')return equipment();
+ let armed=false;
+ function options(id){
+   const s=S();
+   if(s[id]===true)return [];
+   if(id==='core'&&(s.finished||count(s)<3))return [];
+   if(id==='tower'&&(!s.bot||!s.cave))return [];
+   return ({lab:['key'],cave:[armed?'blade':'shield'],bot:['nova','blade'],tower:['cell'],secret:['nova'],core:['nova'],launch:['jet'],return:['jet'],islands:['jet']})[id]||[]
+ }
+ function label(id,item){
+   return ({lab:'Schlüssel einsetzen',cave:armed?'Gitter mit Schwert öffnen':'Schutzschild aktivieren',bot:item==='nova'?'Wächter scannen':'Schwert einsetzen',tower:'Energiezelle einsetzen',secret:'Versteck scannen',core:'Kern mit NOVA scannen',launch:'Jetpack starten',return:'Mit Jetpack zurückfliegen',islands:'Inselflug mit Jetpack starten'})[id]
+ }
+ function use(id,item){
+  const s=S(),g=s.owned;
+  if(id==='rep'||id==='east')return equipment();
   if(id==='home')return toast('Hier ist unsere Landekapsel. NOVA kennt das nächste Ziel.');
-  if(id==='launch'||id==='return')return g.jet?launch(id==='launch'?1:-1):need('jet');
-  if(id==='core'){
-    if(s.finished)return api.end();
-    if(count(s)<3)return modal('NEXUS-Kern','<p>Finde alle drei Energiemodule. Du hast '+count(s)+' von 3.</p>'+action('mapNext','Nächstes Ziel zeigen'),()=>{$('mapNext').onclick=()=>goMap()});
-    if(!g.nova)return need('nova');
-    return modal('Der letzte Funkspruch','<p>Das Signal stammt von einer alten Samenbank. Mit deinen drei Modulen kann sie den Planeten wieder begrünen. NOVA entschlüsselt die Fluchtroute.</p><p>Aktiviere den Kern. Danach musst du mit dem Jetpack den Energiebarrieren ausweichen. Dein Schutzschild fängt zwei Treffer ab.</p>'+action('final','Finale starten'),()=>{$('final').onclick=()=>sequence('NOVA · Sicherheitscode','Wiederhole den Code, um die Module einzusetzen.',[2,0,3,1],finish)})
-  }
-  if(s[id])return toast('Bereits abgeschlossen. Öffne die Karte für dein nächstes Ziel.');
-  if(id==='lab')return !g.key?need('key'):sequence('Das verschlüsselte Signal','Der Schlüssel passt. Wiederhole die Zeichen von links nach rechts.',[0,2,1,3],()=>reward(id,'Die Aufzeichnung zeigt eine Samenbank im NEXUS-Kern. Die Kristallhöhle liefert die Energie für ihren Sender.'));
-  if(id==='cave'){
-    if(!g.blade)return need('blade');if(!g.shield)return need('shield');
-    return modal('Kristallhöhle','<p>Das Gitter ist mit Strom geladen. Der Schild schützt dich, während du das Gitter durchtrennst.</p>'+action('cut','Energieschwert einsetzen'),()=>{$('cut').onclick=()=>pulse('Schutzschild synchronisieren','Finde den Rhythmus der Strahlung.',()=>reward(id,'Der Kristall lädt den Sender auf. Die Höhle ist jetzt sicher.'))})
-  }
-  if(id==='islands')return !g.jet?need('jet'):travel(()=>reward(id,'Du hast das Himmelsmodul von der höchsten Insel geborgen.'));
-  if(id==='bot'){
-    const won=()=>reward(id,'Der Wächter hat den Reaktorturm freigegeben.');
-    return modal('Der Wächter','<p>Wie willst du an der Patrouille vorbeikommen?</p>'+action('scan','NOVA-Scanner verwenden')+action('sword','Mit dem Schwert abwehren'),()=>{
-      $('scan').onclick=()=>g.nova?sequence('Sicherheitsprotokoll','NOVA zeigt dir den Zugangscode.',[3,1,2,0,1],won):need('nova');
-      $('sword').onclick=()=>g.blade?pulse('Lasersperre','Lenke die Impulse im richtigen Moment ab.',won):need('blade')
+  if(id==='core'&&s.finished)return api.end();
+  if(id==='core'&&count(s)<3)return modal('NEXUS-Kern','<p>Finde alle drei Energiemodule. Du hast '+count(s)+' von 3.</p>'+action('mapNext','Nächstes Ziel zeigen'),()=>{$('mapNext').onclick=()=>goMap()});
+  if(id==='secret'&&s.secret)return modal('NOVAs goldener Stern','<p>Die Kiste ist offen. Der Stern schwebt über NOVA. Er verstärkt den Schild bei der Flucht von zwei auf drei Treffer.</p>'+(s.finished?action('replay','Flucht mit Stern wiederholen'):''),()=>{if(s.finished)$('replay').onclick=api.replay});
+  if(s[id]===true)return toast('Bereits abgeschlossen. Öffne die Karte für dein nächstes Ziel.');
+  if(id==='tower'&&(!s.bot||!s.cave))return toast(!s.bot?'Deaktiviere zuerst den Wächter in der Roboteranlage.':'Du brauchst den Kristall aus der Höhle am Westufer.');
+  const available=options(id);
+  if(!item){
+    if(available.length===1&&!g[available[0]]&&id!=='secret')return need(available[0]);
+    const tips={
+     lab:'Die Tür ist verriegelt. Benutze den Schlüssel, um die Daten der Station abzurufen.',
+     cave:armed?'Der Schild hält. Durchtrenne jetzt das Gitter.':'Die Höhle steht unter Strom. Schalte erst den Schild ein und durchtrenne dann mit dem Schwert das Gitter.',
+     bot:'Wähle, wie du die Patrouille überwindest.',
+     secret:'Die erste Expedition hat hier einen goldenen Stern für NOVA versteckt. Scanne die Kiste und löse den Zeichencode. Dein Schild hält bei der Flucht dann drei statt zwei Treffer aus. Dieser Fund ist freiwillig.',
+     core:'Die drei Module sind bereit. Lass NOVA den Funkspruch entschlüsseln.',
+     tower:'Der Turm braucht Strom. Setze die Zelle ein und schließe danach die Leitungen an.',
+     islands:'Starte mit dem Jetpack. Achte beim Flug auf die Windrichtung.',
+     launch:'Fliege mit dem Jetpack ans Ostufer.',return:'Fliege mit dem Jetpack ans Westufer.'
+    };
+    return modal(locations[id][2],'<p>'+tips[id]+'</p>'+available.map(k=>action('use-'+k,g[k]?label(id,k):gear[k][0]+' besorgen')).join(''),()=>{
+      for(const k of available)$('use-'+k).onclick=()=>use(id,k)
     })
   }
-  if(id==='tower'){
-    if(!s.bot||!s.cave)return toast(!s.bot?'Deaktiviere zuerst den Wächter in der Roboteranlage.':'Du brauchst den Kristall aus der Höhle am Westufer.');
-    return g.cell?circuit('Reaktorturm','Die Energiezelle ist bereit.',()=>reward(id,'Die Zelle wurde eingebaut. Der Reaktor ist wieder online.')):need('cell')
-  }
-  if(id==='secret')return g.nova?sequence('Optional · Archiv','Entschlüssle mit NOVA die letzte Nachricht.',[2,3,0],()=>reward(id,'Ein Geschenk der ersten Expedition! NOVA trägt jetzt einen goldenen Stern.')):need('nova');
+  if(!available.includes(item))return;
+  if(!g[item])return need(item);
+  if(id==='launch'||id==='return'){play();return launch(id==='launch'?1:-1)}
+  api.animate(id,item,()=>{
+   if(id==='lab')return sequence('Das verschlüsselte Signal','Der Schlüssel passt. Wiederhole die Zeichen von links nach rechts.',[0,2,1,3],()=>reward(id,'Die Aufzeichnung zeigt eine Samenbank im NEXUS-Kern. Die Kristallhöhle liefert die Energie für ihren Sender.'));
+   if(id==='cave'){
+    if(item==='shield'){armed=true;play();return toast('Schild aktiv! Tippe unten auf das Schwert.')}
+    return pulse('Energieschwert','Trenne die drei Verbindungen des Gitters.',()=>{armed=false;reward(id,'Der Kristall lädt den Sender auf. Die Höhle ist jetzt sicher.')})
+   }
+   if(id==='islands')return travel(()=>reward(id,'Du hast das Himmelsmodul von der höchsten Insel geborgen.'));
+   if(id==='bot'){
+    const won=()=>reward(id,'Der Wächter hat den Reaktorturm freigegeben.'+(s.secret?'':' NOVA ortet nordöstlich von hier ein Geheimversteck. Der goldene Stern darin verstärkt deinen Schild. Die Karte zeigt dir den Weg.'));
+    return item==='nova'?sequence('Sicherheitsprotokoll','NOVA zeigt dir den Zugangscode.',[3,1,2,0,1],won):pulse('Lasersperre','Lenke die Impulse im richtigen Moment ab.',won)
+   }
+   if(id==='tower')return circuit('Reaktorturm','Die Zelle sitzt.',()=>reward(id,'Die Zelle wurde eingebaut. Der Reaktor ist wieder online.'));
+   if(id==='secret')return sequence('Geheimversteck · Bonus','Wiederhole den Code, um NOVAs goldenen Stern aus der Kiste zu holen.',[2,3,0],()=>api.animate(id,'star',()=>reward(id,'Der goldene Stern schwebt jetzt über NOVA. Dein Schild hält bei der Flucht drei statt zwei Treffer aus.')));
+   if(id==='core')return modal('Der letzte Funkspruch','<p>Das Signal stammt von einer alten Samenbank. Mit deinen drei Modulen kann sie den Planeten wieder begrünen. NOVA hat die Fluchtroute gefunden.</p><p>'+(s.secret?'NOVAs Stern schenkt dir einen zusätzlichen Schildtreffer.':'Optional kannst du im Geheimversteck einen zusätzlichen Schildtreffer bekommen.')+'</p>'+action('final','Finale starten')+(s.secret?'':action('detour','Erst zum Geheimversteck')),()=>{
+     $('final').onclick=()=>sequence('NOVA · Sicherheitscode','Wiederhole den Code, um die Module einzusetzen.',[2,0,3,1],finish);
+     if(!s.secret)$('detour').onclick=api.detour
+   })
+  })
  }
- return {use,equipment};
+ return {use,equipment,options,leaveCave(){armed=false},get armed(){return armed}};
 }

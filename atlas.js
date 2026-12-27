@@ -3,7 +3,7 @@ export const gear={
  blade:['Energieschwert','⚡','Durchtrennt das Gitter der Kristallhöhle.'],
  shield:['Schutzschild','⬡','Schützt vor Strahlung und Energiewellen.'],
  jet:['Jetpack','⇈','Für die Schlucht und die schwebenden Inseln.'],
- nova:['NOVA-Scanner','◉','Entschlüsselt Roboter und das Geheimversteck.'],
+ nova:['NOVA-Scanner','◉','Scannt den Wächter, den Kern und das Geheimversteck.'],
  cell:['Energiezelle','▥','Versorgt den Reaktorturm. Wird beim Einbau verbraucht.']
 };
 export const locations={
@@ -67,12 +67,18 @@ export function navigation(s,pos,requested){
  function make(item){return dest(e?'east':'rep','Stelle am Replikator '+({key:'den Schlüssel',blade:'das Energieschwert',jet:'das Jetpack',nova:'den NOVA-Scanner',shield:'den Schutzschild',cell:'eine Energiezelle'})[item]+' her. Löse dafür drei Aufgaben.',item);}
  if(requested&&gear[requested]&&!g[requested])return make(requested);
  if(s.finished&&s.secret)return null;
+ if((s.bonusRoute||s.finished)&&!s.secret){
+   if(!e&&!g.jet)return make('jet');
+   if(!g.nova)return make('nova');
+   if(!e)return dest('launch','Fliege zum Ostufer, um den Stern für NOVA zu finden.');
+   return dest('secret','Scanne die Kiste mit NOVA. Der goldene Stern fängt bei der Flucht einen zusätzlichen Treffer ab.');
+ }
  if(!e){
    if(!s.lab&&!g.key)return make('key');
    if(!s.lab)return dest('lab','Öffne die Station am Südeingang und rekonstruiere das Signal.');
    if(!s.cave&&!g.blade)return make('blade');
    if(!s.cave&&!g.shield)return make('shield');
-   if(!s.cave)return dest('cave','Gehe östlich um die Station herum zum violetten Höhleneingang. Öffne das Gitter und sichere den Kristall.');
+   if(!s.cave)return dest('cave','Gehe östlich um die Station herum zum violetten Höhleneingang. Tippe unten zuerst auf den Schild, dann auf das Schwert.');
    if(!g.jet)return make('jet');
    return dest('launch','Gehe zum leuchtenden Kreis direkt östlich der Forschungsstation. Wähle dort „Jetpack starten“.');
  }
@@ -104,7 +110,7 @@ export function drawExpeditionMap(c,pos,heading,nav,s){
  for(const [id,[a,b,n]] of Object.entries(locations)){
    const active=id===nav?.id,px=x(a),py=y(b),[dx,dy]=offsets[id],color=active?'#ffe285':s[id]===true?'#7bffb5':'#d7f0f3';
    ctx.beginPath();ctx.arc(px,py,active?10:4,0,7);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#112930';ctx.lineWidth=2;ctx.stroke();
-   label(id==='launch'?'START':n,px+dx,py+dy,color);
+   label(id==='launch'?'START':id==='secret'?'★ Versteck':n,px+dx,py+dy,color);
  }
  ctx.translate(x(pos.x),y(pos.z));ctx.rotate(-heading);ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,7);ctx.lineTo(0,4);ctx.lineTo(-7,7);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();ctx.stroke();ctx.restore()
 }

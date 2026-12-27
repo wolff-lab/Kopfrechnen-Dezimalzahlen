@@ -1,8 +1,8 @@
 import * as T from './vendor/three.module.js';
 import {OPS,fmt,freshProfile,generate,updateProfile,abandon} from './decimal.js';
 import {SoftwareRenderer} from './lite.js';
-import {gear,count,navigation,drawExpeditionMap,locations,blocked} from './atlas.js';
-import {expedition} from './story.js';
+import {gear,count,navigation,drawExpeditionMap,locations,blocked} from './atlas.js?v=studio1';
+import {expedition} from './story.js?v=studio1';
 import {novaAdvice} from './companion.js';
 const $=id=>document.getElementById(id), canvas=$('world'), scene=new T.Scene();
 let renderer;try{const gl=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;}catch(e){renderer=new SoftwareRenderer(canvas);console.info('NEXUS: vereinfachter Grafikmodus aktiv');}
@@ -38,7 +38,7 @@ const tower=group(28,0,-16);cyl(dark,0,.2,0,4.2,.4,4.2,tower);cyl(shell,0,3,0,1.
 const fallGroup=group(-49,0,-40);box(rockMats[2],0,6,0,8,12,5,fallGroup);const fallMat=new T.MeshBasicMaterial({color:0xb9f9ff,transparent:true,opacity:.52,depthWrite:false});const fall=[];for(let i=0;i<11;i++){let o=box(fallMat,-2.3+i*.42,rr(2,10),2.65,.24,rr(1,4),.08,fallGroup);fall.push(o);}
 // Articulated explorer: constraints, independent legs and arms, suit choice.
 const player=group(-25,0,24);const suitMat=mat(0x8dd1d3,.25,.5),white=mat(0xc4d3d5,.2,.65),visor=mat(0x254759,.8,.15),boot=mat(0x22343a,.3,.7);
-const body=group(0,1.07,0,player);box(suitMat,0,.27,0,.57,.67,.34,body);box(dark,0,.13,.225,.48,.54,.24,body);box(cyan,0,.19,.36,.15,.28,.028,body);box(white,0,-.12,0,.53,.18,.36,body);sphere(white,0,.8,0,.32,.34,.31,body);sphere(visor,0,.855,-.22,.27,.136,.185,body);let legs=[],arms=[];for(let side of [-1,1]){let l=group(side*.16,.98,0,player);box(suitMat,0,-.27,0,.24,.53,.26,l);let shin=group(0,-.53,0,l);box(white,0,-.17,0,.23,.38,.23,shin);box(boot,0,-.39,-.07,.26,.18,.4,shin);legs.push({l,shin});let ar=group(side*.36,1.61,0,player);box(suitMat,0,-.21,0,.22,.43,.24,ar);box(white,0,-.49,0,.19,.25,.19,ar);sphere(boot,0,-.65,0,.12,.13,.12,ar);arms.push(ar);}
+const body=group(0,1.07,0,player);box(suitMat,0,.27,0,.57,.67,.34,body);box(dark,0,.13,.225,.48,.54,.24,body);box(cyan,0,.19,.36,.15,.28,.028,body);box(white,0,-.12,0,.53,.18,.36,body);sphere(white,0,.78,.025,.32,.315,.275,body);let legs=[],arms=[];for(let side of [-1,1]){let l=group(side*.16,.98,0,player);box(suitMat,0,-.27,0,.24,.53,.26,l);let shin=group(0,-.53,0,l);box(white,0,-.17,0,.23,.38,.23,shin);box(boot,0,-.39,-.07,.26,.18,.4,shin);legs.push({l,shin});let ar=group(side*.36,1.61,0,player);box(suitMat,0,-.21,0,.22,.43,.24,ar);box(white,0,-.49,0,.19,.25,.19,ar);sphere(boot,0,-.65,0,.12,.13,.12,ar);arms.push(ar);}
 const pack=group(0,1.31,.36,player);for(let s of [-1,1]){cyl(shell,s*.28,0,0,.14,.67,.14,pack);cyl(cyan,s*.28,-.35,0,.13,.09,.13,pack);}pack.visible=false;const flames=group(0,.68,.39,player);for(let s of [-1,1]){let o=mesh(new T.ConeGeometry(.15,.55,9),cyan,s*.28,-.3,0,1,1,1,flames);o.rotation.x=Math.PI;}flames.visible=false;
 const nova=group(-23.5,1.65,24);sphere(shell,0,0,0,.43,.36,.43,nova);sphere(black,0,0,-.29,.34,.20,.18,nova);sphere(cyan,0,.015,-.465,.156,.095,.048,nova);for(const side of [-1,1]){sphere(dark,side*.4,-.01,0,.12,.24,.21,nova);sphere(cyan,side*.49,-.02,0,.035,.13,.12,nova);}const novaRing=mesh(new T.TorusGeometry(.24,.025,6,24),cyan,0,-.33,0,1,1,1,nova);novaRing.rotation.x=Math.PI/2;nova.visible=true;
 // The sky and planet stay behind the terrain, even when the camera orbits.
@@ -81,7 +81,16 @@ cyl(dark,0,.17,0,3,.34,3,core);const rings=[];
 for(let i=0;i<3;i++){const o=mesh(new T.TorusGeometry(3.8-i*.66,.14,8,50),i===1?cyan:amber,0,4,0,1,1,1,core);rings.push(o)}
 const seedCore=mesh(new T.IcosahedronGeometry(1),amber,0,4,0,1,1,1,core);
 for(let i=0;i<3;i++){let o=mesh(new T.OctahedronGeometry(.4),cyan,Math.sin(i*2.094)*2,4+Math.cos(i*2.094)*2,.1,1,1,1,core);o.visible=false}
-const star=mesh(new T.OctahedronGeometry(.12),amber,0,.46,0,1,1,1,nova);
+function medal(){
+ const shape=new T.Shape();
+ for(let i=0;i<10;i++){
+   const a=i*Math.PI/5,r=i%2?.103:.23;
+   shape[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r)
+ }
+ shape.closePath();return new T.ExtrudeGeometry(shape,{depth:.045,bevelSegments:1,bevelThickness:.014,bevelSize:.014})
+}
+const star=mesh(medal(),amber,0,.65,0,1,1,1,nova);
+const lid=chest.children[1];
 const shield=sphere(new T.MeshBasicMaterial({color:0x68ffff,transparent:true,opacity:.18,depthWrite:false}),0,1.15,0,1.15,1.48,1.15,player);shield.visible=false;
 const shadow=cyl(new T.MeshBasicMaterial({color:0x0c2930,transparent:true,opacity:.42}),0,.05,0,.58,.025,.4);
 const routeMarkers=[];
@@ -94,6 +103,21 @@ const colorSkin=mat(0xb1704a),hairMat=mat(0x412111);
 const backHair=sphere(hairMat,0,.76,.19,.29,.26,.23,body);
 const pony=sphere(hairMat,0,.57,.37,.11,.25,.12,body);
 const face=sphere(colorSkin,0,.751,-.169,.282,.258,.234,body);
+// Open helmet with a visible fringe, face and earpieces.
+sphere(hairMat,0,.94,-.115,.306,.17,.265,body);
+for(const side of [-1,1]){
+ sphere(hairMat,side*.243,.859,-.195,.059,.128,.088,body);
+ sphere(black,side*.103,.765,-.375,.027,.039,.017,body);
+ sphere(white,side*.103+.006,.777,-.39,.008,.01,.006,body)
+}
+const smile=mesh(new T.TorusGeometry(.058,.008,4,12,1.8),boot,0,.688,-.389,1,.57,1,body);smile.rotation.z=-2.47;
+const fringe=sphere(hairMat,.125,.917,-.305,.146,.069,.079,body);fringe.rotation.z=-.42;
+const braid=group(0,0,0,body);
+for(let i=0;i<4;i++)sphere(hairMat,-.23+.01*i,.68-i*.1,-.209-i*.012,.082,.09,.078,braid);
+sphere(amber,-.19,.293,-.253,.053,.054,.05,braid);
+box(dark,0,.292,-.184,.352,.183,.043,body);
+box(cyan,0,.318,-.21,.244,.042,.024,body);
+for(let i=0;i<3;i++)box(i===0?amber:white,-.1+.1*i,.25,-.21,.047,.03,.021,body);
 const scarf=mesh(new T.TorusGeometry(.24,.074,6,20),amber,0,.526,0,1,1,1,body);scarf.rotation.x=Math.PI/2;
 for(const side of [-1,1]){
  sphere(suitMat,side*.353,.52,0,.165,.155,.205,body);
@@ -172,7 +196,8 @@ function scenery(dt){
    seeds.position.set(mode==='cinema'?0:16,0,mode==='cinema'?-51:-5);seeds.rotation.y+=dt*.15;
    for(const spark of seeds.children)spark.position.y=(spark.userData.start+time*1.65)%12
  }
- grille.visible=!state.cave;star.visible=!!state.secret;eye.material=state.bot?cyan:rose;
+ grille.visible=!state.cave;star.visible=!!state.secret;star.rotation.y=Math.sin(time*2)*.75;
+ if(mode!=='tool')lid.rotation.x=state.secret?-1.5:0;eye.material=state.bot?cyan:rose;
  beam.visible=!!state.tower;robot.rotation.y=Math.sin(time*1.15)*.64;robot.position.y=state.bot?-2:Math.sin(time*2)*.1;
  rings[1].rotation.y=time*.8;rings[2].rotation.x=time*1.1;seedCore.rotation.y=time;
  for(let i=0;i<3;i++)core.children[5+i].visible=i<count(state);
@@ -183,14 +208,15 @@ function scenery(dt){
  shadow.position.set(player.position.x,.055,player.position.z);shadow.visible=mode==='play'&&!flight;
 }
 
+const suits={cyan:0x50c7df,orange:0xef8242,violet:0xa588eb};
 const SAVE='nexus-expedition-1';let state,mode='menu',quiz=null,near=null,yaw=0,pitch=.32,walk=0,velY=0,flight=null,cinema=null,toastTimer,opOrder=[],soundOn=false;let requested=null,guideActive=false,novaPlayCount=0,novaQuizCount=0,novaLastTarget=null,novaTimer=null,novaUtterance=null;const keys=new Set();let joy={x:0,y:0},viewDrag=null;
 function fresh(){return {name:'Explorer',suit:'cyan',avatar:'a',profile:freshProfile(),owned:{},unlocked:false,lab:false,secret:false,finished:false,x:-25,z:24};}state=fresh();const stored=()=>{try{let s=JSON.parse(localStorage.getItem(SAVE));return s?.profile&&s?.owned?s:null;}catch{return null;}};function save(){try{if(!flight&&!trip&&mode!=='race'&&mode!=='cinema'){state.x=player.position.x;state.z=player.position.z;}localStorage.setItem(SAVE,JSON.stringify(state));}catch{}}if(stored())$('continueBtn').hidden=false;
-function applyState(){suitMat.color.set({cyan:0x8dd1d3,orange:0xc8814d,violet:0xa18cd5}[state.suit]||0x8dd1d3);body.scale.x=state.avatar==='a'?.94:1.04;pack.visible=!!state.owned.jet;nova.visible=true;novaRing.material=state.owned.nova?amber:cyan;door.position.y=state.unlocked?3:1.2;labDoor.position.y=state.lab?6:2;beam.visible=!!state.tower;
+function applyState(){suitMat.color.set(suits[state.suit]||0x8dd1d3);body.scale.x=state.avatar==='a'?.91:1.07;pack.visible=!!state.owned.jet;nova.visible=true;novaRing.material=state.owned.nova?amber:cyan;door.position.y=state.unlocked?3:1.2;labDoor.position.y=state.lab?6:2;beam.visible=!!state.tower;
 colorSkin.color.set(state.skin||'#a06043');hairMat.color.set(state.hair||'#42231f');
-pony.visible=state.avatar==='a';$('inventory').innerHTML=Object.entries(items).map(([k,i])=>`<div class="slot ${state.owned[k]?'':'locked'}" title="${i.name}"><b>${i.icon}</b>${k==='key'?'Schlüssel':k==='nova'?'Scanner':k==='blade'?'Schwert':k==='shield'?'Schild':k==='cell'&&state.spent?'Verbaut':k==='cell'?'Zelle':i.name}</div>`).join('');updateObjective();}
+braid.visible=pony.visible=state.avatar==='a';$('inventory').innerHTML=Object.entries(items).map(([k,i])=>`<button type="button" data-gear="${k}" aria-label="${i.name} ${state.owned[k]?'einsetzen':'finden'}" class="slot ${state.owned[k]?'':'locked'}" title="${i.name}"><b>${i.icon}</b>${k==='key'?'Schlüssel':k==='nova'?'Scanner':k==='blade'?'Schwert':k==='shield'?'Schild':k==='cell'&&state.spent?'Verbaut':k==='cell'?'Zelle':i.name}</button>`).join('');for(const btn of $('inventory').children)btn.onclick=()=>tapItem(btn.dataset.gear);updateObjective();}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3500);}
 function panel(html,kind='dialog'){closeNova();$('toast').classList.remove('show');$('music').volume=kind==='quiz'?.09:.21;$('start').hidden=true;$('dialog').hidden=false;$('dialog').innerHTML=html;$('dialog').classList.toggle('map-panel',kind==='help');$('dialog').scrollTop=0;mode=kind;keys.clear();joy={x:0,y:0};$('stick').style.transform='';$('hud').hidden=true;$('controls').hidden=true;$('interact').hidden=true;$('guide').hidden=true;}
-function play(){if(state.owned[requested])requested=null;mode='play';$('music').volume=.27;$('dialog').hidden=true;$('start').hidden=true;$('hud').hidden=false;$('controls').hidden=false;applyState();save();updateGuide();}
+function play(){if(state.secret)state.bonusRoute=false;if(state.owned[requested])requested=null;mode='play';$('music').volume=.27;$('dialog').hidden=true;$('start').hidden=true;$('hud').hidden=false;$('controls').hidden=false;applyState();save();updateGuide();}
 function toggleSound(){soundOn=!soundOn;$('sound').textContent=soundOn?'♫':'♩';$('sound').setAttribute('aria-pressed',String(soundOn));if(soundOn){$('music').volume=.30;$('music').play().catch(()=>toast('Musik konnte nicht geladen werden.'));}else{$('music').pause();stopNovaSpeech();}}
 $('sound').onclick=toggleSound;let audioContext;function sfx(ok){if(!soundOn)return;try{audioContext??=new (window.AudioContext||window.webkitAudioContext)();audioContext.resume();const o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.setValueAtTime(ok?420:190,audioContext.currentTime);o.frequency.exponentialRampToValueAtTime(ok?780:160,audioContext.currentTime+.19);g.gain.setValueAtTime(.035,audioContext.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.22);o.connect(g).connect(audioContext.destination);o.start();o.stop(audioContext.currentTime+.23);}catch{}}
 function nextOp(){if(!opOrder.length){opOrder=[...OPS];for(let i=3;i>0;i--){let j=Math.floor(Math.random()*(i+1));[opOrder[i],opOrder[j]]=[opOrder[j],opOrder[i]];}}return opOrder.pop();}
@@ -211,12 +237,113 @@ const clock=new T.Clock(),camTarget=new T.Vector3(),desired=new T.Vector3(),look
 function canMove(x,z){if(z<-53||z>53)return false;if(!(x>=-48.5&&x<=-8.8||x>=9.8&&x<=49))return false;if(blocked(x,z)||obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.32))return false;const sx=x+25,sz=z+21;if(Math.abs(sx)<6.1&&Math.abs(sz)<5.2){if(!state.lab)return false;if(Math.abs(sx)>5.2||sz<-4.1||(sz>4.1&&Math.abs(sx)>1.25))return false;}return true;}
 const items=Object.fromEntries(Object.entries(gear).map(([k,[name,icon,desc]])=>[k,{name,icon,desc}]));
 const points=Object.entries(locations).map(([id,[x,z,name]])=>({id,x,z,r:id==='tower'?4.8:3.35,label:({launch:'Jetpack starten',return:'Zurückfliegen',rep:'Replikator öffnen',east:'Replikator öffnen',core:'NEXUS-Kern aktivieren',islands:'Inselflug starten'})[id]||name,action:()=>mission.use(id)}));
-const mission=expedition({$,panel,play,save,toast,beginQuiz,launch,travel,finish,fx:sfx,goMap:k=>{play();openHelp(k)},sceneUpdate:applyState,get:()=>({state,pos:player.position}),end:showEnd});
+// Short in-world actions. The player chooses a tool before each shot.
+let useShot=null;
+const tool=group(0,0,0),wheel=group(0,0,0,tool),blade=group(0,0,0,tool),battery=group(0,0,0,tool);
+tool.visible=false;
+mesh(new T.TorusGeometry(.23,.067,8,24),amber,-.35,0,0,1,1,1,wheel);
+box(amber,.24,0,0,.8,.108,.13,wheel);
+for(const x of [.32,.55])box(amber,x,-.13,0,.105,.23,.12,wheel);
+cyl(dark,0,.12,0,.079,.46,.079,blade);
+cyl(amber,0,.34,0,.132,.082,.132,blade);
+cyl(cyan,0,1.12,0,.07,1.56,.07,blade);
+cyl(amber,0,0,0,.35,.76,.35,battery);
+for(const y of [-.42,.42])cyl(dark,0,y,0,.39,.17,.39,battery);
+for(const y of [-.22,0,.22])cyl(cyan,0,y,0,.36,.065,.36,battery);
+const scan=mesh(new T.TorusGeometry(1,.035,6,40),cyan,0,0,0,1,1,1,tool);
+const beamLine=cyl(cyan,0,0,0,.026,1,.026,tool);
+const prize=star.clone();tool.add(prize);
+const titles={key:'Schlüssel dreht sich im Schloss',shield:'Schutzschild fährt hoch',blade:'Energieschwert aktiviert',nova:'NOVA scannt das Signal',cell:'Energiezelle rastet ein',jet:'Jetpack zündet',star:'Goldener Stern für NOVA'};
+function animate(id,item,done){
+ hideUI();mode='tool';sfx(true);
+ const [x,z]=locations[id],sign=id==='bot'?-1:1;
+ const target={lab:[-25,1.65,-15.86],cave:[-27,1.5,-38.7],bot:[21,2.4,33],tower:[28,1.65,-13.95],secret:[31,1.05,19.86],core:[16,3.8,-5],islands:[20,1,-35]}[id];
+ const at=new T.Vector3(...target);
+ useShot={id,item,done,at,sign,t:0,origin:player.position.clone(),facing:player.rotation.y};
+ player.position.set(x-.72*sign,0,at.z+sign*(item==='blade'?2.15:3.1));player.rotation.y=sign===1?0:Math.PI;
+ nova.position.set(x+sign*(camera.aspect<.7?1.27:2.05),item==='star'?1.56:2.15,at.z+sign*1.55);
+ nova.rotation.y=item==='nova'?Math.atan2(nova.position.x-at.x,nova.position.z-at.z):sign===1?Math.PI:0;
+ tool.visible=true;for(const m of tool.children)m.visible=false;
+ $('using').textContent=titles[item];$('using').hidden=false;
+}
+function toolFrame(dt){
+ const shot=useShot,{id,item,done,at,sign,origin,facing}=shot;
+ const f=Math.min(1,(shot.t+=dt)/(item==='jet'?1.1:2.05)),s=f*f*(3-2*f);
+ const hand=player.position.clone().add(new T.Vector3(.37*sign,1.42,-.8*sign));
+ const length=camera.aspect<.7?Math.max(9,4.85/camera.aspect):6.25;
+ camera.position.set(at.x+sign*length*(camera.aspect<.7?.25:.44),3.2,at.z+sign*length);
+ camTarget.set(at.x,Math.max(1.34,at.y*.72),at.z+sign*1.78);
+ if(['key','cell','blade'].includes(item))arms[1].rotation.x=1.42*Math.min(1,f*6);
+ if(item==='shield'){
+  shield.visible=true;shield.scale.setScalar(Math.min(1,f*2.4)+.04*Math.sin(f*19));
+  shield.material.opacity=.27+.14*Math.sin(f*14)
+ }
+ if(item==='key'||item==='cell'){
+  let o=item==='key'?wheel:battery;o.visible=true;
+  o.position.lerpVectors(hand,at,Math.min(1,s*1.7));o.position.y+=Math.sin(Math.PI*Math.min(1,s*1.7))*.55;
+  o.rotation.z=item==='key'?Math.max(0,s-.58)*7.5:0;
+  if(item==='key')labDoor.position.y=2+Math.max(0,s-.77)*16
+ }
+ if(item==='blade'){
+  blade.visible=true;blade.position.copy(hand);blade.rotation.z=sign*(1.12-s*2.36);
+  blade.scale.y=Math.min(1,f*5);blade.position.z-=sign*.16*s;blade.rotation.x=-sign*.34;
+  if(id==='cave')grille.position.y=-Math.max(0,s-.44)*8
+ }
+ if(item==='jet'){
+  flames.visible=true;player.position.y=s*.9
+ }
+ if(item==='nova'){
+  scan.visible=beamLine.visible=true;
+  scan.position.copy(at);scan.position.y+=Math.sin(f*6.28)*.65;scan.scale.setScalar(.32+Math.sin(f*Math.PI)*.78);
+  const delta=scan.position.clone().sub(nova.position);
+  beamLine.position.copy(nova.position).lerp(scan.position,.5);
+  beamLine.scale.y=delta.length();beamLine.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize())
+ }
+ if(item==='star'){
+  chest.children[1].rotation.x=-Math.min(1,s*4)*1.5;
+  prize.visible=true;prize.position.lerpVectors(at,nova.position.clone().add(new T.Vector3(0,.66,0)),s);
+  prize.position.y+=Math.sin(s*Math.PI)*1.35;prize.rotation.y=Math.sin(f*6.28)*.88;
+  prize.scale.setScalar(1+Math.sin(f*Math.PI)*1.6)
+ }
+ if(f===1){
+  useShot=null;tool.visible=flames.visible=false;$('using').hidden=true;
+  shield.scale.setScalar(1);shield.material.opacity=.18;shield.visible=false;
+  player.position.copy(origin);player.rotation.y=facing;grille.position.y=0;labDoor.position.y=state.lab?6:2;
+  done()
+ }
+}
+function tapItem(k){
+ if(mode!=='play'||flight)return;
+ if(k==='cell'&&state.spent)return toast('Die Energiezelle versorgt bereits den Reaktorturm.');
+ if(!state.owned[k]){
+   if(['rep','east'].includes(near?.id))return openRep();
+   return openHelp(k)
+ }
+ if(mission.options(near?.id).includes(k))return mission.use(near.id,k);
+ if(near?.id==='cave'&&k==='blade'&&!state.cave)return toast('Schalte zuerst den Schutzschild ein.');
+ if(near?.id==='tower'&&k==='cell')return mission.use('tower');
+ if(near?.id==='core'&&k==='nova')return mission.use('core');
+ toast(gear[k][0]+' · '+gear[k][2]+' Am richtigen Ort leuchtet das Symbol.')
+}
+function highlight(){
+ const id=near?.id;
+ if(id!=='cave'&&mission.armed)mission.leaveCave();
+ shield.visible=id==='cave'&&mission.armed;
+ const active=flight?[]:mission.options(id);
+ for(const slot of $('inventory').children){
+  const k=slot.dataset.gear;
+  slot.classList.toggle('ready',!!state.owned[k]&&active.includes(k));
+  slot.classList.toggle('active',k==='shield'&&shield.visible)
+ }
+}
+function detour(){state.bonusRoute=true;requested=null;guideActive=true;play();toast('Folge dem Pfeil zu NOVAs Stern. Über die Karte kannst du den Abstecher beenden.')}
+
+const mission=expedition({animate,detour,replay:showRunIntro,$,panel,play,save,toast,beginQuiz,launch,travel,finish,fx:sfx,goMap:k=>{play();openHelp(k)},sceneUpdate:applyState,get:()=>({state,pos:player.position}),end:showEnd});
 function openRep(){mission.equipment()}
 function updateObjective(){
  const nav=navigation(state,player.position,requested);
- $('objective').textContent=state.finished?'Hauptmission abgeschlossen ✓':!state.unlocked?'Öffne die Landekapsel':nav.item?'Herstellen · '+gear[nav.item][0]:'Ziel · '+nav.name;
- $('progress').textContent='◆ '+count(state)+' / 3 Module  ·  '+Object.keys(state.owned).length+' / 6 Ausrüstung';
+ $('objective').textContent=state.finished?(state.secret?'Hauptmission und Bonus ✓':'Bonus · NOVAs Stern'):!state.unlocked?'Öffne die Landekapsel':nav.item?'Herstellen · '+gear[nav.item][0]:'Ziel · '+nav.name;
+ $('progress').textContent='◆ '+count(state)+' / 3 Module  ·  '+Object.keys(state.owned).length+' / 6 Ausrüstung'+(state.secret?' · ★ +1':'');
 }
 function regionMap(c,short=false){
  const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);
@@ -250,16 +377,16 @@ function finish(){
  save();hideUI();mode='brief';showRunIntro()
 }
 function showRunIntro(){
- panel('<div class="eyebrow">FINALE · 3 / 3 MODULE</div><h2>Die Brücke zerfällt!</h2><p>Fliege durch die blauen Ringe. Wechsle mit ← und → oder den Tasten A und D die Spur. Am Handy tippst du auf die Pfeile. Zwei Treffer hält der Schild aus.</p><button class="primary" id="raceGo">Flucht starten →</button><button class="secondary" id="slow">Mit mehr Zeit fliegen</button><button class="close" id="wait">Zurück zum Kern</button>','brief');
+ panel('<div class="eyebrow">FINALE · 3 / 3 MODULE</div><h2>Die Brücke zerfällt!</h2><p>Fliege durch die blauen Ringe. Wechsle mit ← und → oder den Tasten A und D die Spur. Am Handy tippst du auf die Pfeile. '+(state.secret?'★ NOVAs Stern ist aktiv. Dein Schild hält drei Treffer aus.':'Dein Schild hält zwei Treffer aus.')+'</p><button class="primary" id="raceGo">Schild und Jetpack starten →</button><button class="secondary" id="slow">Schild und Jetpack langsam starten</button><button class="close" id="wait">Zurück zum Kern</button>','brief');
  $('raceGo').onclick=()=>startRun(false);$('slow').onclick=()=>startRun(true);$('wait').onclick=play;
 }
 function startRun(slow){
- hideUI();mode='race';run={speed:slow?2.45:4.7,lane:0,hits:0,gate:0,elapsed:0};
+ hideUI();mode='race';run={capacity:state.secret?3:2,speed:slow?2.45:4.7,lane:0,hits:0,gate:0,elapsed:0};
  for(const gate of gates)gate.unit.visible=true;
  runway.visible=ship.visible=true;trail.visible=false;ship.position.set(0,0,-51);ship.rotation.set(0,0,0);player.position.set(0,.35,45);player.rotation.y=0;flames.visible=true;shield.visible=true;camera.position.set(0,4,51);$('race').hidden=false;raceText()
 }
 function raceText(){
- const g=gates[run.gate];$('raceText').textContent=g?'Ring '+(run.gate+1)+' / 9  ·  '+['Links','Mitte','Rechts'][g.safe+1]+'  ·  Schild '+(2-run.hits)+'/2':'Zum Schiff!'
+ const g=gates[run.gate];$('raceText').textContent=g?'Ring '+(run.gate+1)+' / 9  ·  '+['Links','Mitte','Rechts'][g.safe+1]+'  ·  Schild '+(run.capacity-run.hits)+'/'+run.capacity:'Zum Schiff!'
 }
 function lane(d){if(mode==='race')run.lane=clamp(run.lane+d,-1,1)}
 $('moveL').onclick=()=>lane(-1);$('moveR').onclick=()=>lane(1);
@@ -270,9 +397,9 @@ function resetRun(){
 function runFrame(dt){
  const p=player.position;run.elapsed+=dt;
  p.z-=dt*run.speed;p.x+=(run.lane*2.6-p.x)*(1-Math.exp(-11*dt));
- p.y=.3+.08*Math.sin(time*7);shield.visible=run.hits<2;
+ p.y=.3+.08*Math.sin(time*7);shield.visible=run.hits<run.capacity;
  const g=gates[run.gate];
- if(g&&p.z<=g.z){if(Math.abs(p.x-2.6*g.safe)>1.24){run.hits++;sfx(false);if(run.hits>2){resetRun();panel('<h2>Noch ein Flug!</h2><p>Alle Module und deine Ausrüstung bleiben erhalten. Versuche es mit mehr Zeit.</p><button class="primary" id="retry">Langsamer starten</button><button id="backCore">Zurück zum Kern</button>','retry');$('retry').onclick=()=>startRun(true);$('backCore').onclick=play;return}}else sfx(true);g.unit.visible=false;run.gate++;raceText()}
+ if(g&&p.z<=g.z){if(Math.abs(p.x-2.6*g.safe)>1.24){run.hits++;sfx(false);if(run.hits>run.capacity){resetRun();panel('<h2>Noch ein Flug!</h2><p>Alle Module und deine Ausrüstung bleiben erhalten. Versuche es mit mehr Zeit.</p><button class="primary" id="retry">Langsamer starten</button><button id="backCore">Zurück zum Kern</button>','retry');$('retry').onclick=()=>startRun(true);$('backCore').onclick=play;return}}else sfx(true);g.unit.visible=false;run.gate++;raceText()}
  for(const bit of bits){bit.position.copy(bit.userData.origin);bit.position.y-=Math.max(0,bit.position.z-p.z)*.65;bit.rotation.x+=dt}
  camera.position.set(p.x*.43,4.1,p.z+7);camTarget.set(p.x*.42,1,p.z-6);
  if(p.z<=-46){hideUI();mode='cinema';finalTime=0;state.finished=true;save();sky(true);$('skip').hidden=false;$('score').currentTime=0;track('score');shield.visible=false}
@@ -294,17 +421,17 @@ function showEnd(){
  hideUI();resetRun();sky(true);track('music');
  const stats=OPS.map(op=>'<span>'+({'+':'Addition','−':'Subtraktion','·':'Multiplikation',':':'Division'}[op])+'</span><strong>'+state.profile[op].right+' richtig</strong>').join('');
  const total=OPS.reduce((a,k)=>a+state.profile[k].right,0);
- panel('<div class="eyebrow">ENDE DER HAUPTMISSION · 3 / 3 MODULE</div><div class="gem">✦</div><h2>Mission erfolgreich!</h2><p id="salute"></p><strong>'+total+' Aufgaben gelöst</strong><div class="stats">'+stats+'</div><p>'+(state.secret?'Auch das Geheimversteck ist entdeckt!':'Das Geheimversteck ist freiwillig. Du hast das Spiel gewonnen.')+'</p><button class="primary" id="homeEnd">Zum Startbildschirm →</button><button class="secondary" id="explore">Freiwillig weiter erkunden</button><button class="close" id="againFilm">Abflug noch einmal ansehen</button>','end');
+ panel('<div class="eyebrow">ENDE DER HAUPTMISSION · 3 / 3 MODULE</div><div class="gem">✦</div><h2>Mission erfolgreich!</h2><p id="salute"></p><strong>'+total+' Aufgaben gelöst</strong><div class="stats">'+stats+'</div><p>'+(state.secret?'★ NOVAs Stern gefunden! Dein Schild hält drei Treffer aus.':'Du hast gewonnen! Im freiwilligen Geheimversteck wartet ein Stern für NOVA. Damit kannst du die Flucht mit einem zusätzlichen Schildtreffer wiederholen.')+'</p><button class="primary" id="homeEnd">Zum Startbildschirm →</button><button class="secondary" id="explore">'+(state.secret?'Freiwillig weiter erkunden':'Zum freiwilligen Geheimversteck')+'</button>'+(state.secret?'<button class="secondary" id="raceAgain">Flucht mit Stern wiederholen</button>':'')+'<button class="close" id="againFilm">Abflug noch einmal ansehen</button>','end');
  $('salute').textContent='Geschafft, '+state.name+'! Die Samenbank ist gerettet. Du und NOVA seid sicher entkommen.';
- $('homeEnd').onclick=homeScreen;$('explore').onclick=()=>{sky();play()};$('againFilm').onclick=()=>{startRun(true);run.gate=9;player.position.z=-46;runFrame(0)}
+ if(state.secret)$('raceAgain').onclick=()=>{sky();showRunIntro()};$('homeEnd').onclick=homeScreen;$('explore').onclick=()=>{sky();guideActive=true;play()};$('againFilm').onclick=()=>{startRun(true);run.gate=9;player.position.z=-46;runFrame(0)}
 }
-function homeScreen(){hideUI();mode='menu';sky();$('start').hidden=false;$('continueBtn').hidden=!stored();$('cover').hidden=false;track('')}
+function homeScreen(){hideUI();mode='menu';sky();$('start').hidden=false;$('continueBtn').hidden=!stored();$('cover').hidden=false;track('');fillStudio(stored())}
 let introTime=0;
 function startGate(){hideUI();capsule.position.y=0;player.visible=nova.visible=true;beginQuiz('Landekapsel','Löse drei Aufgaben und öffne die Luke.',()=>{state.unlocked=true;play();toast('NOVA begleitet dich. Tippe auf den Roboter für einen Tipp.')})}
 function begin(resume=false){
  const prev=resume?stored():null;
- hideUI();$('cover').hidden=true;state=prev||fresh();requested=null;guideActive=true;flight=null;velY=0;opOrder=[];novaPlayCount=novaQuizCount=0;novaLastTarget=null;
- if(!prev){state.name=$('playerName').value.trim()||'Explorer';state.suit=$('suit').value;state.avatar=$('avatar').value;state.hair=$('hair').value;state.skin=$('skin').value}
+ hideUI();$('cover').hidden=true;state=prev||fresh();requested=null;mission.leaveCave();near=null;shield.visible=false;guideActive=true;flight=null;velY=0;opOrder=[];novaPlayCount=novaQuizCount=0;novaLastTarget=null;
+ {state.name=$('playerName').value.trim()||'Explorer';state.suit=$('suit').value;state.avatar=$('avatar').value;state.hair=$('hair').value;state.skin=$('skin').value}
  player.position.set(state.x,0,state.z);nova.position.set(state.x+1.5,1.65,state.z);yaw=0;pitch=.32;applyState();save();if(!resume&&!soundOn)toggleSound();else track('music');
  if(state.pending){
    if(state.pending==='Landekapsel')state.unlocked=true;
@@ -319,21 +446,22 @@ $('pause').onclick=()=>{if(flight)return;save();panel('<h2>Pause</h2><p>Bewege d
 
 function openHelp(item){if(mode!=='play')return;if(flight){toast('Du bist gerade im Flug. Die Karte ist nach der Landung wieder verfügbar.');return;}if(typeof item==='string'&&gear[item])requested=item;
 const nav=navigation(state,player.position,requested);
-panel(`<div class="help-heading"><div><div class="eyebrow">NEXUS / NAVIGATION</div><h2>Übersichtskarte</h2></div><button id="closeHelp" class="map-close" aria-label="Karte schließen">×</button></div><div class="map-layout"><div><canvas id="largeMap" width="800" height="860" aria-label="Karte der gesamten Spielwelt. ${nav?'Nächstes Ziel: '+nav.name+'. ':''}Die Schlucht liegt zwischen West- und Ostufer. Die Jetpack-Plattformen sind am nördlichen Abschnitt markiert."></canvas><div class="map-legend"><span><i class="legend-player">▲</i> Du</span><span><i class="legend-target">●</i> Ziel</span><span><i class="legend-flight">┄</i> Flugstrecke</span></div></div><div class="map-instruction"><div class="eyebrow">DEIN NÄCHSTES ZIEL</div><h3>${nav?nav.name:'Mission abgeschlossen'}</h3><p>${nav?nav.hint:'Du kannst die Welt weiterhin frei erkunden.'}</p>${nav?.via?'<p class="map-via">Zwischenziel: ${nav?.next?.name}</p>':''}<p class="map-note">Die Karte ist nach Norden ausgerichtet. Die weiße Spitze zeigt deine Blickrichtung; die gelbe Linie zeigt die Richtung zum Ziel.</p></div></div>${nav?`<button id="guideToggle" class="primary">${guideActive?'Wegweiser ausschalten':'Wegweiser einschalten'} <span>${guideActive?'×':'↑'}</span></button>`:''}<button id="backHelp" class="secondary">Zurück zum Spiel</button>`,'help');drawExpeditionMap($('largeMap'),player.position,yaw,nav,state);$('closeHelp').onclick=$('backHelp').onclick=play;if(nav)$('guideToggle').onclick=()=>{guideActive=!guideActive;play();toast(guideActive?'Wegweiser aktiviert. Er zeigt das nächste Ziel.':'Wegweiser ausgeschaltet.');};}
+panel(`<div class="help-heading"><div><div class="eyebrow">NEXUS / NAVIGATION</div><h2>Übersichtskarte</h2></div><button id="closeHelp" class="map-close" aria-label="Karte schließen">×</button></div><div class="map-layout"><div><canvas id="largeMap" width="800" height="860" aria-label="Karte der gesamten Spielwelt. ${nav?'Nächstes Ziel: '+nav.name+'. ':''}Die Schlucht liegt zwischen West- und Ostufer. Die Jetpack-Plattformen sind am nördlichen Abschnitt markiert."></canvas><div class="map-legend"><span><i class="legend-player">▲</i> Du</span><span><i class="legend-target">●</i> Ziel</span><span><i class="legend-flight">┄</i> Flugstrecke</span></div></div><div class="map-instruction"><div class="eyebrow">DEIN NÄCHSTES ZIEL</div><h3>${nav?nav.name:'Mission abgeschlossen'}</h3><p>${nav?nav.hint:'Du kannst die Welt weiterhin frei erkunden.'}</p>${nav?.via?'<p class="map-via">Zwischenziel: ${nav?.next?.name}</p>':''}<p class="map-note">Die Karte ist nach Norden ausgerichtet. Die weiße Spitze zeigt deine Blickrichtung. Folge der gelben Linie.</p><div class="bonus">★ ${state.secret?'Stern gefunden · 3 Schildtreffer':'Geheimversteck · freiwillig'}${state.secret?'':'<p>Scanne die Kiste nordöstlich des Wächters. NOVAs Stern schützt dich bei der Flucht vor einem weiteren Treffer.</p>'}${state.secret||state.finished?'':'<button id="bonusNav">'+(state.bonusRoute?'Zurück zur Hauptmission':'Weg zum Stern anzeigen')+'</button>'}</div></div></div>${nav?`<button id="guideToggle" class="primary">${guideActive?'Wegweiser ausschalten':'Wegweiser einschalten'} <span>${guideActive?'×':'↑'}</span></button>`:''}<button id="backHelp" class="secondary">Zurück zum Spiel</button>`,'help');drawExpeditionMap($('largeMap'),player.position,yaw,nav,state);$('closeHelp').onclick=$('backHelp').onclick=play;if($('bonusNav'))$('bonusNav').onclick=()=>{if(!state.bonusRoute)return detour();state.bonusRoute=false;requested=null;guideActive=true;play()};if(nav)$('guideToggle').onclick=()=>{guideActive=!guideActive;play();toast(guideActive?'Wegweiser aktiviert. Er zeigt das nächste Ziel.':'Wegweiser ausgeschaltet.');};}
 $('help').onclick=openHelp;$('openMap').onclick=openHelp;
 function stopNovaSpeech(){if(novaUtterance){try{window.speechSynthesis?.cancel();}catch{}novaUtterance=null;}}
 function speakNova(text){stopNovaSpeech();if(!soundOn||!window.speechSynthesis||typeof window.SpeechSynthesisUtterance!=='function')return;try{const voices=window.speechSynthesis.getVoices();const german=voices.find(v=>v.lang.toLowerCase()==='de-de'&&v.localService)||voices.find(v=>v.lang.toLowerCase().startsWith('de'));const u=new window.SpeechSynthesisUtterance(text);u.lang='de-DE';if(german)u.voice=german;u.rate=.98;u.pitch=1.14;u.volume=.88;novaUtterance=u;u.onend=u.onerror=()=>{if(novaUtterance===u)novaUtterance=null;};window.speechSynthesis.speak(u);}catch{novaUtterance=null;}}
 function closeNova(){clearTimeout(novaTimer);const bubble=$('novaBubble');if(bubble)bubble.hidden=true;stopNovaSpeech();}
-function talkNova(inQuiz=false){if(inQuiz){if(mode!=='quiz')return;const advice=novaAdvice({phase:'quiz',index:novaQuizCount++});$('novaQuizText').textContent=advice.text;speakNova(advice.text);return;}if(mode!=='play'||flight)return;const nav=navigation(state,player.position,requested);let index=novaPlayCount++;if(index>0&&novaLastTarget!==null&&nav?.id!==novaLastTarget)index=3;novaLastTarget=nav?.id||null;const advice=index%3===0&&index>0&&nav?{text:nav.hint+' Die Karte zeigt dir den Weg.',map:true}:novaAdvice({phase:'play',target:nav?.id,finished:state.finished,index});clearTimeout(novaTimer);$('novaMessage').textContent=advice.text;$('novaMap').hidden=!advice.map;$('novaBubble').hidden=false;speakNova(advice.text);novaTimer=setTimeout(()=>{$('novaBubble').hidden=true;},14000);}
+function talkNova(inQuiz=false){if(inQuiz){if(mode!=='quiz')return;const advice=novaAdvice({phase:'quiz',index:novaQuizCount++});$('novaQuizText').textContent=advice.text;speakNova(advice.text);return;}if(mode!=='play'||flight)return;const nav=navigation(state,player.position,requested);let index=novaPlayCount++;if(index>0&&novaLastTarget!==null&&nav?.id!==novaLastTarget)index=3;novaLastTarget=nav?.id||null;const advice=!state.secret&&(near?.id==='secret'||state.bonusRoute||nav?.id==='secret'||(state.bot&&index%3===1))?{text:'Im Geheimversteck liegt ein Stern für mich! Scanne die Kiste. Dann hält dein Schild bei der Flucht drei statt zwei Treffer aus. Die Karte zeigt dir den Weg.',map:true}:index%3===0&&index>0&&nav?{text:nav.hint+' Die Karte zeigt dir den Weg.',map:true}:novaAdvice({phase:'play',target:nav?.id,finished:state.finished,index});clearTimeout(novaTimer);$('novaMessage').textContent=advice.text;$('novaMap').hidden=!advice.map;$('novaBubble').hidden=false;speakNova(advice.text);novaTimer=setTimeout(()=>{$('novaBubble').hidden=true;},14000);}
 $('novaTalk').onclick=()=>talkNova();$('novaClose').onclick=closeNova;$('novaMap').onclick=openHelp;
 function updateGuide(){const g=$('guide');if(!g)return;const nav=guideActive&&mode==='play'&&!flight?navigation(state,player.position,requested):null;g.hidden=!nav;if(!nav)return;const dx=nav.next.x-player.position.x,dz=nav.next.z-player.position.z,dist=nav.distance;$('guideArrow').style.transform=`rotate(${Math.atan2(dx,-dz)+yaw}rad)`;$('guideName').textContent=nav.next.name;$('guideDistance').textContent=near?.id===nav.id?'Du bist am Ziel · Aktion drücken':`${Math.round(dist)} m · Richtung des Pfeils`;}
 let time=0;function frame(){requestAnimationFrame(frame);let dt=Math.min(.09,clock.getDelta());if(mode==='menu')return;time+=dt;waterM.uniforms.time.value=time;repCore.rotation.y+=dt;repCore.position.y=1.75+Math.sin(time*2)*.13;holo.rotation.y+=dt*.7;energy.rotation.y+=dt;energy.position.y=6.8+Math.sin(time*1.6)*.18;for(let o of fall){o.position.y-=dt*4;if(o.position.y<.5)o.position.y=11;}
 scenery(dt);let moving=false;if(mode==='play'){if(flight){flight.t+=dt/2.5;const t=clamp(flight.t,0,1),s=t*t*(3-2*t);player.position.lerpVectors(flight.from,flight.to,s);player.position.y=Math.sin(t*Math.PI)*4.8;flames.visible=true;if(t>=1){flight=null;flames.visible=false;player.position.y=0;updateObjective();save();}}else{let x=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,z=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y;let len=Math.hypot(x,z);if(len>.08){if(len>1){x/=len;z/=len;}let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=keys.has('ShiftLeft')?7:4.8;let px=player.position.x,pz=player.position.z;if(canMove(px+dx*dt*speed,pz))player.position.x+=dx*dt*speed;if(canMove(player.position.x,pz+dz*dt*speed))player.position.z+=dz*dt*speed;let angle=Math.atan2(-dx,-dz);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*12);moving=true;}if(player.position.y>0||velY>0){velY-=dt*12;player.position.y=Math.max(0,player.position.y+velY*dt);if(player.position.y===0)velY=0;}}
-near=null;for(let p of points){if(Math.hypot(player.position.x-p.x,player.position.z-p.z)<p.r){near=p;break;}}$('interact').hidden=!near||!!flight;if(near){let label=near.label;$('interact').textContent=label+(matchMedia('(pointer:coarse)').matches?'':' · E');}drawMap();updateGuide();autosave+=dt;if(autosave>5&&!flight){save();autosave=0;}}
+near=null;for(let p of points){if(Math.hypot(player.position.x-p.x,player.position.z-p.z)<p.r){near=p;break;}}highlight();$('interact').hidden=!near||!!flight;if(near){let label=near.id==='secret'?(state.secret?'Stern ansehen':'★ Geheimversteck · Bonus'):mission.options(near.id).length?locations[near.id][2]+' · Item wählen':near.label;$('interact').textContent=label+(matchMedia('(pointer:coarse)').matches?'':' · E');}drawMap();updateGuide();autosave+=dt;if(autosave>5&&!flight){save();autosave=0;}}
 walk+=dt*(moving?9:2);for(let i=0;i<2;i++){let s=i===0?1:-1;legs[i].l.rotation.x=T.MathUtils.lerp(legs[i].l.rotation.x,moving?s*Math.sin(walk)*.55:0,dt*11);legs[i].shin.rotation.x=T.MathUtils.lerp(legs[i].shin.rotation.x,moving?Math.max(0,-s*Math.sin(walk))*.58:0,dt*11);arms[i].rotation.x=T.MathUtils.lerp(arms[i].rotation.x,moving?-s*Math.sin(walk)*.45:0,dt*11);}body.position.y=1.07+(moving?Math.abs(Math.sin(walk))*.045:Math.sin(time*2)*.012);
-if(nova.visible&&mode!=='cinema'){const gap=camera.aspect<.61?1.03:1.45;tmp.set(player.position.x+gap*Math.cos(yaw)-.25*Math.sin(yaw),player.position.y+1.72+Math.sin(time*3)*.14,player.position.z-gap*Math.sin(yaw)-.25*Math.cos(yaw));nova.position.lerp(tmp,Math.min(1,dt*7));const face=Math.atan2(nova.position.x-camera.position.x,nova.position.z-camera.position.z);nova.rotation.y+=Math.atan2(Math.sin(face-nova.rotation.y),Math.cos(face-nova.rotation.y))*Math.min(1,dt*8);}
+if(nova.visible&&mode!=='cinema'&&mode!=='tool'){const gap=camera.aspect<.61?1.03:1.45;tmp.set(player.position.x+gap*Math.cos(yaw)-.25*Math.sin(yaw),player.position.y+1.72+Math.sin(time*3)*.14,player.position.z-gap*Math.sin(yaw)-.25*Math.cos(yaw));nova.position.lerp(tmp,Math.min(1,dt*7));const face=Math.atan2(nova.position.x-camera.position.x,nova.position.z-camera.position.z);nova.rotation.y+=Math.atan2(Math.sin(face-nova.rotation.y),Math.cos(face-nova.rotation.y))*Math.min(1,dt*8);}
 
 if(mode==='menu'){return}
+else if(mode==='tool')toolFrame(dt);
 else if(mode==='intro'){
  introTime+=dt;const v=Math.min(1,introTime/4.5);capsule.position.y=18*(1-v)**2;camera.position.set(-15-5*v,7+capsule.position.y*.5,20);camTarget.set(-25,capsule.position.y+2,33);if(v===1)startGate()
 }else if(mode==='race')runFrame(dt);
@@ -354,5 +482,52 @@ if(!inside&&mode==='play'&&!flight){
  }
 }
 desired.set(player.position.x+Math.sin(yaw)*d,player.position.y+(inside?2.25:2.22+pitch*3.1),player.position.z+Math.cos(yaw)*d);look.set(player.position.x-Math.sin(yaw)*1.3,player.position.y+1.54,player.position.z-Math.cos(yaw)*1.3);camera.position.lerp(desired,Math.min(1,dt*7));camTarget.lerp(look,Math.min(1,dt*9));}camera.lookAt(camTarget);
-if(['play','race','soar','intro','cinema'].includes(mode)||!$('dialog').hidden&&mode==='quiz'&&time%0.35<dt||mode==='end'&&time%1<dt)renderer.render(scene,camera);}
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);}window.addEventListener('resize',resize);resize();applyState();frame();
+if(['play','tool','race','soar','intro','cinema'].includes(mode)||!$('dialog').hidden&&mode==='quiz'&&time%0.35<dt||mode==='end'&&time%1<dt)renderer.render(scene,camera);}
+// Display the actual expedition model in a small, independent studio.
+function initStudio(){
+ const cv=$('portrait'),studio=new T.Scene(),lens=new T.PerspectiveCamera(32,1,.05,30);
+ let brush;
+ if(!renderer.fallback){
+   const gl=cv.getContext('webgl2',{alpha:true,antialias:true});
+   if(gl)brush=new T.WebGLRenderer({canvas:cv,context:gl,alpha:true,antialias:true});
+ }
+ brush??=new SoftwareRenderer(cv);
+ const keyLight=new T.DirectionalLight(0xffeccd,2.4);keyLight.position.set(-3,4,5);
+ const rim=new T.DirectionalLight(0x75eaff,3);rim.position.set(1,2,-3);
+ studio.add(keyLight,rim,new T.HemisphereLight(0xdfedff,0xb6b8bf,1.9));
+ const model=player.clone(true);model.position.set(0,0,0);
+ const torso=model.children[player.children.indexOf(body)];
+ const tail=torso.children[body.children.indexOf(pony)];
+ studio.add(model);
+ const base=cyl(dark,0,-.075,0,.78,.095,.78,studio);
+ const ring=mesh(new T.TorusGeometry(.74,.017,6,40),cyan,0,-.019,0,1,1,1,studio);
+ ring.rotation.x=Math.PI/2;
+ let angle=.32;
+ function refresh(){
+   const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+   brush.setSize(w*2,h*2,false);lens.aspect=w/h;lens.updateProjectionMatrix();
+   lens.position.set(0,1.52,Math.max(4.5,3.0/lens.aspect));lens.lookAt(0,1.04,0);
+   model.rotation.y=Math.PI+angle;
+   const a=$('avatar').value==='a';torso.children[body.children.indexOf(braid)].visible=tail.visible=a;torso.scale.x=a?.91:1.07;
+   suitMat.color.set(suits[$('suit').value]);hairMat.color.set($('hair').value);colorSkin.color.set($('skin').value);
+   $('callSign').textContent=$('playerName').value.trim()||'Explorer';
+   brush.last=0;brush.render(studio,lens)
+ }
+ for(const id of ['suit','hair','skin','avatar','playerName'])$(id).oninput=$(id).onchange=refresh;
+ $('turn').onclick=()=>{angle+=Math.PI/2;refresh()};
+ let drag=null;
+ cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};
+ cv.onpointermove=e=>{if(drag!==null){angle+=(e.clientX-drag)*.021;drag=e.clientX;refresh()}};
+ cv.onlostpointercapture=()=>drag=null;
+ const observer=new ResizeObserver(()=>{if(mode==='menu')refresh()});observer.observe(cv);
+ return ()=>{angle=.32;refresh()}
+}
+function fillStudio(s){
+ if(s){
+   for(const k of ['avatar','suit','hair','skin'])if(s[k])$(k).value=s[k];
+   $('playerName').value=s.name||''
+ }
+ refreshStudio()
+}
+
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);}window.addEventListener('resize',resize);resize();applyState();const refreshStudio=initStudio();fillStudio(stored());frame();
