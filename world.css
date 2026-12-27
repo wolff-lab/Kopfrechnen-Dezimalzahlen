@@ -91,3 +91,6 @@ details{margin:24px 0 18px}summary{cursor:pointer;color:#cbf5f4;font-size:.95rem
 @media(max-width:395px){#race button{width:63px;height:58px}#race #boost{width:114px;padding:4px}#flightHud{padding:7px 12px}.novaCheer{font-size:.9rem}}
 @media(max-height:500px){#flightHud{top:5px;width:min(395px,88vw);padding:4px 12px}#seconds{font-size:19px}#race #raceText{font-size:13px}#race button{height:52px;bottom:12px}.novaCheer{margin:6px 0;padding:5px 8px;font-size:.85rem}.novaCheer svg{width:72px;min-width:64px}.launchTip,.chargeLine{font-size:.86rem;padding:7px 10px;margin-bottom:7px}}
 @media(prefers-reduced-motion:reduce){.cheerBot,.glints{animation:none}}
+
+.start-panel h1{text-transform:uppercase}
+.start-panel h1 span{font-size:.315em;letter-spacing:.69em;line-height:1}

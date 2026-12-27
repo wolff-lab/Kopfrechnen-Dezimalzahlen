@@ -1,4 +1,4 @@
-# NEXUS – Mission Unbekannt
+# Nexus Mission
 
 [Expedition starten](https://wolff-lab.github.io/Kopfrechnen-Dezimalzahlen/) · [Früherer Prototyp](prototype.html)
 
