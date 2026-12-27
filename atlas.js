@@ -21,9 +21,9 @@ function sight(a,b,s,margin){
  return true
 }
 export function pathTo(id,pos,s){
- const [x,z,name]=locations[id],goal={x,z,name};
+ const [x,z,name]=sitePoint(id,s),goal={x,z,name};
  if(sight(pos,goal,s,.12))return [goal];
- const ox=x<0?-49:9,key=id+Number(!!s.lab)+Number(!!s.cave);
+ const ox=x<0?-49:9,key=id+":"+z+":"+Number(!!s.lab)+Number(!!s.cave);
  const at=(i,j)=>j*W+i;
  const ix=p=>Math.round((p.x-ox)*2),iz=p=>Math.round((p.z+53)*2);
  const point=k=>({x:ox+(k%W)*.5,z:Math.floor(k/W)*.5-53,name:'Weg zum Ziel'});
@@ -69,39 +69,82 @@ export function pathTo(id,pos,s){
  }
  return route
 }
+export const starterGear=['key','shield'];
+export const findAt={lab:'blade',cave:'jet',islands:'nova',bot:'cell'};
+export const sources={
+ key:'Am Replikator findest du den Schlüssel.',
+ shield:'Am Replikator findest du den Schutzschild.',
+ blade:'Das Energieschwert wartet im Inneren der Forschungsstation.',
+ jet:'Das Jetpack liegt hinter dem Gitter der Kristallhöhle.',
+ nova:'Der NOVA-Scanner wartet auf der höchsten schwebenden Insel.',
+ cell:'Die Energiezelle bekommst du beim Roboterwächter. Löse dort das Lichträtsel.'
+};
+export function pickup(id,s){
+ const k=findAt[id];
+ return k&&s[id]&&!s.owned[k]&&(k!=='cell'||s.gridWon)?k:null
+}
+export function sitePoint(id,s){
+ const item=s.owned&&pickup(id,s);
+ if(item==='blade')return [-25,-21.5,gear[item][0]];
+ if(item==='jet')return [-27,-41,gear[item][0]];
+ if(item)return [...locations[id].slice(0,2),gear[item][0]];
+ return locations[id]
+}
 export function navigation(s,pos,requested){
  const e=pos.x>0,g=s.owned;
  function dest(id,hint,item){
-   const [x,z,name]=locations[id],route=pathTo(id,pos,s),next=route[0];
+   const [x,z,name]=sitePoint(id,s),route=pathTo(id,pos,s),next=route[0];
    return {id,name,x,z,next,hint,item,route,via:route.length>1,distance:Math.hypot(next.x-pos.x,next.z-pos.z)};
  }
- function make(item){return dest(e?'east':'rep','Stelle am Replikator '+({key:'den Schlüssel',blade:'das Energieschwert',jet:'das Jetpack',nova:'den NOVA-Scanner',shield:'den Schutzschild',cell:'eine Energiezelle'})[item]+' her. Löse dafür drei Aufgaben.',item);}
- if(requested&&gear[requested]&&!g[requested])return make(requested);
+ function supply(k){
+  return dest(e?'east':'rep','Wähle am Replikator „'+gear[k][0]+'“ und löse drei Aufgaben.',k)
+ }
+ const across=()=>dest('launch','Gehe zum leuchtenden Kreis östlich der Forschungsstation. Starte dort mit dem Jetpack zum Ostufer.');
+ const back=()=>dest('return','Fliege zum Westufer zurück. Dort fehlt dir noch ein Fund.');
+ function sword(){
+  if(!s.lab&&!g.key)return supply('key');
+  if(e)return back();
+  if(!s.lab)return dest('lab','Öffne die Forschungsstation am Südeingang mit dem Schlüssel und löse den Zeichencode.');
+  return dest('lab','Gehe durch die offene Tür zum leuchtenden Schwert vor dem Pult. Tippe auf „Energieschwert finden“.','blade')
+ }
+ function jetpack(){
+  if(!s.cave&&!g.shield)return supply('shield');
+  if(!s.cave&&!g.blade)return sword();
+  if(e)return back();
+  if(!s.cave)return dest('cave','Gehe zum violetten Höhleneingang. Aktiviere erst den Schild und durchtrenne dann mit dem Schwert das Gitter.');
+  return dest('cave','Gehe in die Höhle zum goldenen Ring. Dort kannst du das Jetpack aktivieren.','jet')
+ }
+ function scanner(){
+  if(!g.jet)return jetpack();
+  if(!e)return across();
+  if(!s.islands)return dest('islands','Starte am Inselhafen im Norden und steuere gegen den Wind. Auf der höchsten Insel findest du den NOVA-Scanner.');
+  return dest('islands','NOVA hat deinen Scanner zum Inselhafen gebracht. Aktiviere ihn am Leuchtring.','nova')
+ }
+ function battery(){
+  if(!g.nova)return scanner();
+  if(!e)return g.jet?across():jetpack();
+  if(pickup('bot',s))return dest('bot','Die Sperre ist offen. Lade die Energiezelle vor dem Wächter mit drei richtigen Lösungen auf.','cell');
+  return dest('bot',s.guardAccess||s.bot?'Öffne das Schaltfeld beim Wächter. Bringe alle neun Felder zum Leuchten.':'Scanne den Wächter im Süden oder nutze dein Schwert. Löse dann sein Lichträtsel für die Energiezelle.')
+ }
+ if(requested&&gear[requested]&&!g[requested]){
+  if(starterGear.includes(requested))return supply(requested);
+  return ({blade:sword,jet:jetpack,nova:scanner,cell:battery})[requested]()
+ }
  if(s.finished&&s.secret)return null;
  if((s.bonusRoute||s.finished)&&!s.secret){
-   if(!e&&!g.jet)return make('jet');
-   if(!g.nova)return make('nova');
-   if(!e)return dest('launch','Fliege zum Ostufer, um den Stern für NOVA zu finden.');
-   return dest('secret','Scanne die Kiste mit NOVA. Der goldene Stern fängt bei der Flucht einen zusätzlichen Treffer ab.');
+  if(!g.nova)return scanner();
+  if(!e)return g.jet?across():jetpack();
+  return dest('secret','Scanne die Kiste mit NOVA. Der goldene Stern fängt bei der Flucht einen zusätzlichen Treffer ab.')
  }
- if(!e){
-   if(!s.lab&&!g.key)return make('key');
-   if(!s.lab)return dest('lab','Öffne die Station am Südeingang und rekonstruiere das Signal.');
-   if(!s.cave&&!g.blade)return make('blade');
-   if(!s.cave&&!g.shield)return make('shield');
-   if(!s.cave)return dest('cave','Gehe östlich um die Station herum zum violetten Höhleneingang. Tippe unten zuerst auf den Schild, dann auf das Schwert.');
-   if(!g.jet)return make('jet');
-   return dest('launch','Gehe zum leuchtenden Kreis direkt östlich der Forschungsstation. Wähle dort „Jetpack starten“.');
- }
- if(!s.islands)return dest('islands','Starte am Inselhafen im Norden. Steuere beim Absprung gegen den Wind.');
- if(!s.bot&&!g.nova&&!g.blade)return make('nova');
- if(!s.bot)return dest('bot','Deaktiviere den Wächter im Süden. Nutze das Schwert oder NOVAs Scanner.');
- if(!s.lab||!s.cave)return dest('return','Fliege zum Westufer zurück. Dort fehlen dir noch Forschungsdaten oder der Kristall.');
- if(!s.tower&&!g.cell)return make('cell');
+ if(!s.lab&&!g.key)return supply('key');
+ if(!s.cave&&!g.shield)return supply('shield');
+ if(!s.lab||!g.blade&&!s.cave)return sword();
+ if(!s.cave||!g.jet)return jetpack();
+ if(!e)return across();
+ if(!s.islands||!g.nova)return scanner();
+ if(!s.bot||(!g.cell&&!s.tower))return battery();
  if(!s.tower)return dest('tower','Setze die Zelle am Turm ein und verbinde die drei Leitungen.');
- if(!g.nova)return make('nova');
- if(!s.finished)return dest('core','Alle drei Module sind bereit. Gehe zum goldenen Ring am Ostufer und starte das Finale.');
- return dest('secret','Freiwilliger Fund nach dem Sieg. Lass NOVA den Behälter öffnen.');
+ return dest('core','Alle drei Module sind bereit. Gehe zum goldenen Ring am Ostufer und starte das Finale.')
 }
 export function drawExpeditionMap(c,pos,heading,nav,s){
  const ctx=c.getContext('2d'), w=c.width,h=c.height;
@@ -124,8 +167,9 @@ export function drawExpeditionMap(c,pos,heading,nav,s){
  label('WEST',88,34);label('OST',305,34);label('↑ N',375,19);
  ctx.save();ctx.translate(198,288);ctx.rotate(-Math.PI/2);label('ENERGIESCHLUCHT',0,4,'#86d7ed');ctx.restore();
  const offsets={rep:[0,20],lab:[-16,-23],launch:[3,24],return:[-1,-19],tower:[30,18],east:[23,21],islands:[30,-16],bot:[15,22],cave:[0,-16],core:[34,17],secret:[18,-14],home:[0,20]};
- for(const [id,[a,b,n]] of Object.entries(locations)){
-   const active=id===nav?.id,px=x(a),py=y(b),[dx,dy]=offsets[id],color=active?'#ffe285':s[id]===true?'#7bffb5':'#d7f0f3';
+ for(const id of Object.keys(locations)){
+   const [a,b,n]=sitePoint(id,s);
+   const active=id===nav?.id,px=x(a),py=y(b),[dx,dy]=offsets[id],color=active?'#ffe285':pickup(id,s)?'#ffa84e':s[id]===true?'#7bffb5':'#d7f0f3';
    ctx.beginPath();ctx.arc(px,py,active?10:4,0,7);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#112930';ctx.lineWidth=2;ctx.stroke();
    label(id==='launch'?'START':id==='secret'?'★ Versteck':n,px+dx,py+dy,color);
  }

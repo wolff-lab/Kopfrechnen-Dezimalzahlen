@@ -4,9 +4,9 @@ import {retryTitle,chargeTitle,flightStatus,earnFlight,takeOff,ignite,flightStep
 import * as T from './vendor/three.module.js';
 import {OPS,fmt,freshProfile,generate,updateProfile,abandon} from './decimal.js';
 import {SoftwareRenderer} from './lite.js';
-import {gear,count,navigation,drawExpeditionMap,locations} from './atlas.js?v=ridge1';
-import {expedition} from './story.js?v=ridge1';
-import {novaAdvice} from './companion.js';
+import {gear,count,navigation,drawExpeditionMap,locations,starterGear,findAt,pickup,sitePoint} from './atlas.js?v=loot1';
+import {expedition} from './story.js?v=loot1';
+import {novaAdvice} from './companion.js?v=loot1';
 const $=id=>document.getElementById(id), canvas=$('world'), scene=new T.Scene();
 let renderer;try{const gl=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});if(!gl)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;}catch(e){renderer=new SoftwareRenderer(canvas);console.info('NEXUS: vereinfachter Grafikmodus aktiv');}
 scene.background=new T.Color(0x7197a0);scene.fog=new T.FogExp2(0x73999e,.0085);
@@ -234,6 +234,7 @@ for(let i=0;i<95;i++){
 }
 seeds.visible=false;
 function scenery(dt){
+ displayLoot();
  seeds.visible=mode==='cinema'||mode==='play'&&state.finished;
  if(seeds.visible){
    seeds.position.set(mode==='cinema'?0:16,0,mode==='cinema'?-51:-5);seeds.rotation.y+=dt*.15;
@@ -252,7 +253,7 @@ function scenery(dt){
 }
 const suits={cyan:0x50c7df,orange:0xef8242,violet:0xa588eb};
 const SAVE='nexus-expedition-1';let state,mode='menu',quiz=null,near=null,yaw=0,pitch=.32,walk=0,velY=0,flight=null,cinema=null,toastTimer,opOrder=[],soundOn=false;let requested=null,guideActive=false,novaPlayCount=0,novaQuizCount=0,novaLastTarget=null,novaTimer=null,novaUtterance=null;const keys=new Set();let joy={x:0,y:0},viewDrag=null;
-function fresh(){return {name:'Explorer',suit:'cyan',avatar:'a',profile:freshProfile(),owned:{},unlocked:false,lab:false,secret:false,finished:false,x:-25,z:24};}state=fresh();const stored=()=>{try{let s=JSON.parse(localStorage.getItem(SAVE));return s?.profile&&s?.owned?s:null;}catch{return null;}};function save(){try{if(!flight&&!trip&&mode!=='race'&&mode!=='cinema'){state.x=player.position.x;state.z=player.position.z;}localStorage.setItem(SAVE,JSON.stringify(state));}catch{}}if(stored())$('continueBtn').hidden=false;
+function fresh(){return {name:'Explorer',suit:'cyan',avatar:'a',profile:freshProfile(),owned:{},unlocked:false,lab:false,secret:false,finished:false,x:-25,z:24};}state=fresh();const stored=()=>{try{let s=JSON.parse(localStorage.getItem(SAVE));return s?.profile&&s?.owned?s:null;}catch{return null;}};function save(){try{if(!flight&&!trip&&!summit&&mode!=='race'&&mode!=='cinema'){state.x=player.position.x;state.z=player.position.z;}localStorage.setItem(SAVE,JSON.stringify(state));}catch{}}if(stored())$('continueBtn').hidden=false;
 function applyState(){suitMat.color.set(suits[state.suit]||0x8dd1d3);body.scale.x=state.avatar==='a'?.91:1.07;pack.visible=!!state.owned.jet;nova.visible=true;novaRing.material=state.owned.nova?amber:cyan;door.position.y=state.unlocked?3:1.2;labDoor.position.y=state.lab?6:2;beam.visible=!!state.tower;
 colorSkin.color.set(state.skin||'#a06043');hairMat.color.set(state.hair||'#42231f');
 braid.visible=pony.visible=state.avatar==='a';$('inventory').innerHTML=Object.entries(items).map(([k,i])=>`<button type="button" data-gear="${k}" aria-label="${i.name} ${state.owned[k]?'einsetzen':'finden'}" class="slot ${state.owned[k]?'':'locked'}" title="${i.name}"><b>${i.icon}</b>${k==='key'?'Schlüssel':k==='nova'?'Scanner':k==='blade'?'Schwert':k==='shield'?((state.flightUsed??state.finished)&&!state.shieldReady?'Leer':'Schild'):k==='cell'&&state.spent?'Verbaut':k==='cell'?'Zelle':i.name}</button>`).join('');for(const btn of $('inventory').children)btn.onclick=()=>tapItem(btn.dataset.gear);updateObjective();}
@@ -359,6 +360,44 @@ for(const y of [-.22,0,.22])cyl(cyan,0,y,0,.36,.065,.36,battery);
 const scan=mesh(new T.TorusGeometry(1,.035,6,40),cyan,0,0,0,1,1,1,tool);
 const beamLine=cyl(cyan,0,0,0,.026,1,.026,tool);
 const prize=star.clone();tool.add(prize);
+// Holograms share the silhouettes of the equipment used in the action shots.
+const lootModels={};
+for(const [id,k] of Object.entries(findAt)){
+ const beacon=group(),item=group(0,0,0,beacon);
+ const halo=mesh(new T.TorusGeometry(.74,.045,7,40),amber,0,.12,0,1,1,1,beacon);
+ halo.rotation.x=Math.PI/2;
+ const inner=mesh(new T.TorusGeometry(.55,.02,6,36),cyan,0,.115,0,1,1,1,beacon);inner.rotation.x=Math.PI/2;
+ for(let j=0;j<5;j++)mesh(new T.OctahedronGeometry(.049),amber,Math.cos(j*1.257)*.69,.2,Math.sin(j*1.257)*.69,1,1.8,1,beacon);
+ if(k==='blade'){
+  const sword=blade.clone();sword.position.set(.35,-.67,0);sword.rotation.z=.45;sword.scale.setScalar(.81);item.add(sword)
+ }else if(k==='cell')item.add(battery.clone());
+ else if(k==='nova'){
+  sphere(shell,0,0,0,.48,.41,.25,item);sphere(black,0,0,.14,.42,.33,.2,item);
+  mesh(new T.TorusGeometry(.22,.047,8,36),cyan,0,0,.32,1,1,1,item);
+  sphere(cyan,0,0,.32,.11,.11,.08,item);
+  box(dark,0,-.48,0,.19,.4,.15,item)
+ }else{
+  box(dark,0,.07,0,.71,.83,.4,item);box(cyan,0,.15,.22,.33,.24,.05,item);
+  for(const sign of [-1,1]){
+    cyl(shell,sign*.43,0,0,.18,1.09,.18,item);cyl(amber,sign*.43,.49,0,.19,.15,.19,item);
+    cyl(dark,sign*.43,-.45,0,.2,.26,.2,item);cyl(cyan,sign*.43,-.61,0,.17,.1,.17,item)
+  }
+ }
+ beacon.visible=false;lootModels[id]={beacon,item}
+}
+function displayLoot(){
+ for(const [id,{beacon,item}] of Object.entries(lootModels)){
+  const high=id==='islands'&&mode==='soar'&&!state.islands;
+  beacon.visible=(mode==='play'&&!flight&&!!pickup(id,state))||high;
+  if(!beacon.visible)continue;
+  if(high)beacon.position.copy(islands[3].position).add(tmp.set(-1.24,.15,.52));
+  else{
+   const [x,z]=sitePoint(id,state);beacon.position.set(x,floorAt(x,z,renderer.fallback),z)
+  }
+  item.position.y=1.19+Math.sin(time*2.7)*.12;item.rotation.y=id==='islands'?Math.sin(time)*.56:time*1.25;
+  for(let i=3;i<beacon.children.length;i++)beacon.children[i].position.y=.2+((time*.61+(i-3)*.39)%1.75)
+ }
+}
 const titles={key:'Schlüssel dreht sich im Schloss',shield:'Schutzschild fährt hoch',blade:'Energieschwert aktiviert',nova:'NOVA scannt das Signal',cell:'Energiezelle rastet ein',jet:'Jetpack zündet',star:'Goldener Stern für NOVA'};
 function animate(id,item,done){
  hideUI();mode='tool';sfx(true);
@@ -424,7 +463,8 @@ function tapItem(k){
  if(k==='cell'&&state.spent)return toast('Die Energiezelle versorgt bereits den Reaktorturm.');
  if(k==='shield'&&(state.flightUsed??state.finished)&&!state.shieldReady)return toast('Für den nächsten Flug kannst du den Schild am NEXUS-Kern mit drei Lösungen aufladen.');
  if(!state.owned[k]){
-   if(['rep','east'].includes(near?.id))return openRep();
+   if(starterGear.includes(k)&&['rep','east'].includes(near?.id))return openRep();
+   if(near&&pickup(near.id,state)===k)return mission.use(near.id);
    return openHelp(k)
  }
  if(mission.options(near?.id).includes(k))return mission.use(near.id,k);
@@ -440,17 +480,24 @@ function highlight(){
  const active=flight?[]:mission.options(id);
  for(const slot of $('inventory').children){
   const k=slot.dataset.gear;
-  slot.classList.toggle('ready',!!state.owned[k]&&active.includes(k));
+  slot.classList.toggle('ready',!flight&&(pickup(id,state)===k||!!state.owned[k]&&active.includes(k)));
   slot.classList.toggle('active',k==='shield'&&shield.visible)
  }
 }
 function detour(){state.bonusRoute=true;requested=null;guideActive=true;play();toast('Folge dem Pfeil zu NOVAs Stern. Über die Karte kannst du den Abstecher beenden.')}
-const mission=expedition({celebrate,animate,detour,replay:showRunIntro,$,panel,play,save,toast,beginQuiz,launch,travel,finish,fx:sfx,goMap:k=>{play();openHelp(k)},sceneUpdate:applyState,get:()=>({state,pos:player.position}),end:showEnd});
+const mission=expedition({celebrate,speak:speakNova,animate,detour,replay:showRunIntro,$,panel,play,save,toast,beginQuiz,launch,travel,finish,fx:sfx,goMap:k=>{play();openHelp(k)},sceneUpdate:applyState,get:()=>({state,pos:player.position}),end:showEnd});
 function openRep(){mission.equipment()}
 function updateObjective(){
  const nav=navigation(state,player.position,requested);
- $('objective').textContent=state.finished?(state.secret?'Hauptmission und Bonus ✓':'Bonus · NOVAs Stern'):!state.unlocked?'Öffne die Landekapsel':nav.item?'Herstellen · '+gear[nav.item][0]:'Ziel · '+nav.name;
+ $('objective').textContent=state.finished?(state.secret?'Hauptmission und Bonus ✓':'Bonus · NOVAs Stern'):!state.unlocked?'Öffne die Landekapsel':nav.item?(starterGear.includes(nav.item)?'Herstellen · ':'Finden · ')+gear[nav.item][0]:'Ziel · '+nav.name;
  $('progress').textContent='◆ '+count(state)+' / 3 Module  ·  '+Object.keys(state.owned).length+' / 6 Ausrüstung'+(state.secret?' · ★ +1':'');
+}
+function updatePoints(){
+ for(const p of points){
+  const [x,z]=sitePoint(p.id,state);
+  p.x=x;p.z=z;
+  p.r=pickup(p.id,state)?2.4:p.id==='tower'?4.8:3.35
+ }
 }
 function regionMap(c,short=false){
  const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);
@@ -462,9 +509,9 @@ function regionMap(c,short=false){
  ctx.save();ctx.translate(X(player.position.x),Z(player.position.z));ctx.rotate(-yaw);ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(5,5);ctx.lineTo(-5,5);ctx.closePath();ctx.fillStyle='white';ctx.fill();ctx.restore()
 }
 function drawMap(){regionMap($('map'),true)}
-let trip,run,finalTime=0;
+let trip,run,finalTime=0,summit=false;
 function travel(done){
- const places=[1,2,3],path=['links','rechts','links'];let hop=0;
+ save();const places=[1,2,3],path=['links','rechts','links'];let hop=0;
  function choose(){
   const right=path[hop]==='rechts';
   panel('<div class="eyebrow">JETPACK / INSEL '+(hop+1)+' VON 3</div><h2>Im Aufwind</h2><p>Der Wind drückt dich nach '+path[hop]+'. Steuere beim Absprung in die Gegenrichtung.</p><div class="wind">'+(right?'→ → →':'← ← ←')+'</div><div class="choices"><button id="left">← Links</button><button id="right">Rechts →</button></div><p class="feedback" id="windTip">NOVA hält die Höhe für dich.</p><button class="close" id="land">Zurück zum Hafen</button>','island');
@@ -472,7 +519,15 @@ function travel(done){
   for(const key of ['left','right'])$(key).onclick=()=>{
     if((key==='left')!==right){$('windTip').textContent='Der Wind trägt dich ab. Versuch die andere Richtung!';sfx(false);return}
     const dest=islands[places[hop++]].position.clone();
-    trip={from:player.position.clone(),to:dest,t:0,done:()=>{if(hop<3)choose();else{trip={from:dest,to:new T.Vector3(20,0,-32),t:0,done:()=>{flames.visible=false;save();done()}}}}};
+    trip={from:player.position.clone(),to:dest,t:0,done:()=>{
+      if(hop<3)return choose();
+      // Keep the checkpoint at the harbour while the scanner is activated in the air.
+      summit=true;flames.visible=false;
+      done(()=>{
+       save();summit=false;mode='soar';$('dialog').hidden=true;flames.visible=true;
+       trip={from:dest,to:new T.Vector3(20,0,-32),t:0,done:()=>{flames.visible=false;play()}}
+      })
+    }};
     mode='soar';$('dialog').hidden=true;flames.visible=true;sfx(true)
   }
  }
@@ -606,10 +661,10 @@ function showEnd(won=false){
 }
 function homeScreen(){hideUI();mode='menu';sky();$('start').hidden=false;$('continueBtn').hidden=!stored();$('cover').hidden=false;track('');fillStudio(stored())}
 let introTime=0;
-function startGate(){hideUI();capsule.position.y=0;player.visible=nova.visible=true;beginQuiz('Landekapsel','Löse drei Aufgaben und öffne die Luke.',()=>{state.unlocked=true;play();toast('NOVA begleitet dich. Tippe auf den Roboter für einen Tipp.')})}
+function startGate(){hideUI();capsule.position.y=0;player.visible=nova.visible=true;beginQuiz('Landekapsel','Löse drei Aufgaben und öffne die Luke.',()=>{state.unlocked=true;play();toast('Hol dir Schlüssel und Schild am Replikator. Tippe für Tipps auf NOVA.')})}
 function begin(resume=false){
  const prev=resume?stored():null;
- hideUI();$('cover').hidden=true;state=prev||fresh();if(state.muted)soundOn=false;requested=null;mission.leaveCave();near=null;shield.visible=false;guideActive=true;flight=null;velY=0;opOrder=[];novaPlayCount=novaQuizCount=0;novaLastTarget=null;
+ hideUI();$('cover').hidden=true;state=prev||fresh();summit=false;if(state.muted)soundOn=false;requested=null;mission.leaveCave();near=null;shield.visible=false;guideActive=true;flight=null;velY=0;opOrder=[];novaPlayCount=novaQuizCount=0;novaLastTarget=null;
  {state.name=$('playerName').value.trim()||'Explorer';state.suit=$('suit').value;state.avatar=$('avatar').value;state.hair=$('hair').value;state.skin=$('skin').value}
  player.position.set(state.x,0,state.z);nova.position.set(state.x+1.5,1.65,state.z);safePlace(player.position,state);player.position.y=floorAt(player.position.x,player.position.z,renderer.fallback);yaw=0;pitch=.32;applyState();save();if(!soundOn&&!state.muted)toggleSound();else track('music');$('sound').textContent=soundOn?'♫':'♩';$('sound').setAttribute('aria-pressed',String(soundOn));
  if(state.pending){
@@ -623,14 +678,14 @@ function begin(resume=false){
 }
 $('startBtn').onclick=()=>{if(stored()&&!confirm('Eine neue Expedition ersetzt deinen Spielstand der Vollversion. Neu beginnen?'))return;begin()};$('continueBtn').onclick=()=>begin(true);
 $('pause').onclick=()=>{if(flight)return;save();panel('<h2>Pause</h2><p>Bewege dich mit WASD oder dem Joystick. Ziehe über die Landschaft, um die Kamera zu drehen. E oder ◎ aktiviert Objekte.</p><button class="primary" id="resume">Weiterspielen →</button><button id="home">Zum Startbildschirm</button>','pause');$('resume').onclick=play;$('home').onclick=homeScreen};
-function openHelp(item){if(mode!=='play')return;if(flight){toast('Du bist gerade im Flug. Die Karte ist nach der Landung wieder verfügbar.');return;}if(typeof item==='string'&&gear[item])requested=item;
+function openHelp(item){if(mode!=='play')return;if(flight){toast('Du bist gerade im Flug. Die Karte ist nach der Landung wieder verfügbar.');return;}if(typeof item==='string'&&gear[item]){requested=item;guideActive=true;}
 const nav=navigation(state,player.position,requested);
 panel(`<div class="help-heading"><div><div class="eyebrow">NEXUS / NAVIGATION</div><h2>Übersichtskarte</h2></div><button id="closeHelp" class="map-close" aria-label="Karte schließen">×</button></div><div class="map-layout"><div><canvas id="largeMap" width="800" height="860" aria-label="Karte der gesamten Spielwelt. ${nav?'Nächstes Ziel: '+nav.name+'. ':''}Die Schlucht liegt zwischen West- und Ostufer. Die Jetpack-Plattformen sind am nördlichen Abschnitt markiert."></canvas><div class="map-legend"><span><i class="legend-player">▲</i> Du</span><span><i class="legend-target">●</i> Ziel</span><span><i class="legend-flight">┄</i> Flugstrecke</span></div></div><div class="map-instruction"><div class="eyebrow">DEIN NÄCHSTES ZIEL</div><h3>${nav?nav.name:'Mission abgeschlossen'}</h3><p>${nav?nav.hint:'Du kannst die Welt weiterhin frei erkunden.'}</p>${nav?.via?'<p class="map-via">Zwischenziel: ${nav?.next?.name}</p>':''}<p class="map-note">Die Karte ist nach Norden ausgerichtet. Die weiße Spitze zeigt deine Blickrichtung. Folge der gelben Linie.</p><div class="bonus">★ ${state.secret?'Stern gefunden · 3 Treffer mit vollem Schild':'Geheimversteck · freiwillig'}${state.secret?'':'<p>Scanne die Kiste nordöstlich des Wächters. NOVAs Stern schützt dich bei der Flucht vor einem weiteren Treffer.</p>'}${state.secret||state.finished?'':'<button id="bonusNav">'+(state.bonusRoute?'Zurück zur Hauptmission':'Weg zum Stern anzeigen')+'</button>'}</div></div></div>${nav?`<button id="guideToggle" class="primary">${guideActive?'Wegweiser ausschalten':'Wegweiser einschalten'} <span>${guideActive?'×':'↑'}</span></button>`:''}<button id="backHelp" class="secondary">Zurück zum Spiel</button>`,'help');drawExpeditionMap($('largeMap'),player.position,yaw,nav,state);$('closeHelp').onclick=$('backHelp').onclick=play;if($('bonusNav'))$('bonusNav').onclick=()=>{if(!state.bonusRoute)return detour();state.bonusRoute=false;requested=null;guideActive=true;play()};if(nav)$('guideToggle').onclick=()=>{guideActive=!guideActive;play();toast(guideActive?'Wegweiser aktiviert. Er zeigt das nächste Ziel.':'Wegweiser ausgeschaltet.');};}
 $('help').onclick=openHelp;$('openMap').onclick=openHelp;
 function stopNovaSpeech(){if(novaUtterance){try{window.speechSynthesis?.cancel();}catch{}novaUtterance=null;}}
 function speakNova(text,joy=false){stopNovaSpeech();if(!soundOn||!window.speechSynthesis||typeof window.SpeechSynthesisUtterance!=='function')return;try{const voices=window.speechSynthesis.getVoices();const german=voices.find(v=>v.lang.toLowerCase()==='de-de'&&v.localService)||voices.find(v=>v.lang.toLowerCase().startsWith('de'));const u=new window.SpeechSynthesisUtterance(text);u.lang='de-DE';if(german)u.voice=german;u.rate=joy?1.06:.98;u.pitch=joy?1.29:1.14;u.volume=.88;novaUtterance=u;u.onend=u.onerror=()=>{if(novaUtterance===u)novaUtterance=null;};window.speechSynthesis.speak(u);}catch{novaUtterance=null;}}
 function closeNova(){clearTimeout(novaTimer);const bubble=$('novaBubble');if(bubble)bubble.hidden=true;stopNovaSpeech();}
-function talkNova(inQuiz=false){if(inQuiz){if(mode!=='quiz')return;const advice=novaAdvice({phase:'quiz',index:novaQuizCount++});$('novaQuizText').textContent=advice.text;speakNova(advice.text);return;}if(mode!=='play'||flight)return;const nav=navigation(state,player.position,requested);let index=novaPlayCount++;if(index>0&&novaLastTarget!==null&&nav?.id!==novaLastTarget)index=3;novaLastTarget=nav?.id||null;const advice=!state.secret&&(near?.id==='secret'||state.bonusRoute||nav?.id==='secret'||(state.bot&&index%3===1))?{text:'Im Geheimversteck liegt ein Stern für mich! Scanne die Kiste. Dann hält dein Schild bei der Flucht drei statt zwei Treffer aus. Die Karte zeigt dir den Weg.',map:true}:index%3===0&&index>0&&nav?{text:nav.hint+' Die Karte zeigt dir den Weg.',map:true}:novaAdvice({phase:'play',target:nav?.id,finished:state.finished,index});clearTimeout(novaTimer);$('novaMessage').textContent=advice.text;$('novaMap').hidden=!advice.map;$('novaBubble').hidden=false;speakNova(advice.text);novaTimer=setTimeout(()=>{$('novaBubble').hidden=true;},14000);}
+function talkNova(inQuiz=false){if(inQuiz){if(mode!=='quiz')return;const advice=novaAdvice({phase:'quiz',index:novaQuizCount++});$('novaQuizText').textContent=advice.text;speakNova(advice.text);return;}if(mode!=='play'||flight)return;const nav=navigation(state,player.position,requested);let index=novaPlayCount++;if(index>0&&novaLastTarget!==null&&nav?.id!==novaLastTarget)index=3;novaLastTarget=nav?.id||null;const advice=!state.secret&&state.owned.nova&&(near?.id==='secret'||nav?.id==='secret'||(state.bot&&state.owned.cell&&index%3===1))?{text:'Im Geheimversteck liegt ein Stern für mich! Scanne die Kiste. Dann hält dein Schild bei der Flucht drei statt zwei Treffer aus. Die Karte zeigt dir den Weg.',map:true}:index%3===0&&index>0&&nav?{text:nav.hint+' Die Karte zeigt dir den Weg.',map:true}:novaAdvice({phase:'play',target:nav?.id,finished:state.finished,index});clearTimeout(novaTimer);$('novaMessage').textContent=advice.text;$('novaMap').hidden=!advice.map;$('novaBubble').hidden=false;speakNova(advice.text);novaTimer=setTimeout(()=>{$('novaBubble').hidden=true;},14000);}
 $('novaTalk').onclick=()=>talkNova();$('novaClose').onclick=closeNova;$('novaMap').onclick=openHelp;
 function updateGuide(){const g=$('guide');if(!g)return;const nav=guideActive&&mode==='play'&&!flight?navigation(state,player.position,requested):null;g.hidden=!nav;if(!nav)return;const dx=nav.next.x-player.position.x,dz=nav.next.z-player.position.z,dist=nav.distance;$('guideArrow').style.transform=`rotate(${Math.atan2(dx,-dz)+yaw}rad)`;$('guideName').textContent=nav.next.name;$('guideDistance').textContent=near?.id===nav.id?'Du bist am Ziel · Aktion drücken':`${Math.round(dist)} m · Richtung des Pfeils`;}
 let time=0;function frame(){requestAnimationFrame(frame);const elapsed=clock.getDelta();let dt=Math.min(.09,elapsed);if(mode==='menu'||document.hidden)return;time+=dt;waterM.uniforms.time.value=time;repCore.rotation.y+=dt;repCore.position.y=1.75+Math.sin(time*2)*.13;holo.rotation.y+=dt*.7;energy.rotation.y+=dt;energy.position.y=6.8+Math.sin(time*1.6)*.18;for(let o of fall){o.position.y-=dt*4;if(o.position.y<.5)o.position.y=11;}
@@ -638,7 +693,8 @@ scenery(dt);let moving=false;if(mode==='play'){if(flight){flight.t+=dt/2.5;const
 const floor=floorAt(player.position.x,player.position.z,renderer.fallback);
 velY-=dt*12;player.position.y=Math.max(floor,player.position.y+velY*dt);
 if(player.position.y===floor)velY=0;}
-near=null;for(let p of points){if(Math.hypot(player.position.x-p.x,player.position.z-p.z)<p.r){near=p;break;}}highlight();$('interact').hidden=!near||!!flight;if(near){let label=near.id==='secret'?(state.secret?'Stern ansehen':'★ Geheimversteck · Bonus'):mission.options(near.id).length?locations[near.id][2]+' · Item wählen':near.label;$('interact').textContent=label+(matchMedia('(pointer:coarse)').matches?'':' · E');}drawMap();updateGuide();autosave+=dt;if(autosave>5&&!flight){save();autosave=0;}}
+near=null;updatePoints();for(let p of points){if(Math.hypot(player.position.x-p.x,player.position.z-p.z)<p.r){near=p;break;}}highlight();$('interact').hidden=!near||!!flight;if(near){const found=pickup(near.id,state);
+ let label=found?gear[found][0]+' finden':near.id==='bot'&&(state.guardAccess||state.bot&&!state.owned.cell&&!state.gridWon&&!state.tower)?'Lichtschloss öffnen':near.id==='secret'?(state.secret?'Stern ansehen':'★ Geheimversteck · Bonus'):mission.options(near.id).length?locations[near.id][2]+' · Item wählen':near.label;$('interact').textContent=label+(matchMedia('(pointer:coarse)').matches?'':' · E');}drawMap();updateGuide();autosave+=dt;if(autosave>5&&!flight){save();autosave=0;}}
 walk+=dt*(moving?10.6:2);for(let i=0;i<2;i++){let s=i===0?1:-1;legs[i].l.rotation.x=T.MathUtils.lerp(legs[i].l.rotation.x,moving?s*Math.sin(walk)*.55:0,dt*11);legs[i].shin.rotation.x=T.MathUtils.lerp(legs[i].shin.rotation.x,moving?Math.max(0,-s*Math.sin(walk))*.58:0,dt*11);arms[i].rotation.x=T.MathUtils.lerp(arms[i].rotation.x,moving?-s*Math.sin(walk)*.45:0,dt*11);}body.position.y=1.07+(moving?Math.abs(Math.sin(walk))*.045:Math.sin(time*2)*.012);
 if(nova.visible&&mode!=='cinema'&&mode!=='tool'){const gap=camera.aspect<.61?1.03:1.45;tmp.set(player.position.x+gap*Math.cos(yaw)-.25*Math.sin(yaw),player.position.y+1.72+Math.sin(time*3)*.14,player.position.z-gap*Math.sin(yaw)-.25*Math.cos(yaw));nova.position.lerp(tmp,Math.min(1,dt*7));const face=Math.atan2(nova.position.x-camera.position.x,nova.position.z-camera.position.z);nova.rotation.y+=Math.atan2(Math.sin(face-nova.rotation.y),Math.cos(face-nova.rotation.y))*Math.min(1,dt*8);}
 if(mode==='menu'){return}
